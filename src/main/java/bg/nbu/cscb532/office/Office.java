@@ -1,8 +1,8 @@
 package bg.nbu.cscb532.office;
 
+import bg.nbu.cscb532.company.Company;
 import bg.nbu.cscb532.shared.base.BaseEntity;
 import bg.nbu.cscb532.shared.location.AddressDetails;
-import bg.nbu.cscb532.company.Company;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -27,12 +27,15 @@ public class Office extends BaseEntity {
     @ElementCollection
     @CollectionTable(
             name = "office_operating_hours",
-            joinColumns = @JoinColumn(name = "office_id")
+            joinColumns = @JoinColumn(name = "office_id"),
+            uniqueConstraints = @UniqueConstraint(
+                    name = "uk_office_operating_hours_office_day",
+                    columnNames = {"office_id", "day_of_week"}
+            )
     )
     @Builder.Default
     private Set<OperatingHour> operatingHours = new HashSet<>();
 
-    // TODO: Refactor this to use Strict DDD approach (store companyId instead of Company object)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id", nullable = false)
     private Company company;
