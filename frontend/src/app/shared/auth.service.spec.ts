@@ -1,76 +1,163 @@
-import { TestBed } from '@angular/core/testing';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
-import { AuthService } from './auth.service';
+import {provideHttpClient} from '@angular/common/http';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {TestBed} from '@angular/core/testing';
+import {Router} from '@angular/router';
+
+import {AuthService} from './auth.service';
+
+class InMemoryStorage implements Storage {
+  private readonly values = new Map<string, string>();
+
+  get length(): number {
+    return this.values.size;
+  }
+
+  clear(): void {
+    this.values.clear();
+  }
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  key(index: number): string | null {
+    return Array.from(this.values.keys())[index] ?? null;
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, String(value));
+  }
+}
 
 describe('AuthService', () => {
   let service: AuthService;
   let httpMock: HttpTestingController;
-  let mockRouter: any;
+  let mockRouter: {
+    navigate: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
-    // 1. Create a simple mock object for the Router using vi.fn()
+    // Arrange
+    vi.stubGlobal('localStorage', new InMemoryStorage());
+
     mockRouter = {
       navigate: vi.fn()
     };
 
-    // 2. Configure the testing module
     TestBed.configureTestingModule({
       providers: [
         AuthService,
         provideHttpClient(),
-        provideHttpClientTesting(), // Mocks the HttpClient
-        { provide: Router, useValue: mockRouter }
+        provideHttpClientTesting(),
+        {
+          provide: Router,
+          useValue: mockRouter
+        }
       ]
     });
 
     service = TestBed.inject(AuthService);
     httpMock = TestBed.inject(HttpTestingController);
 
-    // 3. Clear localStorage before each test for state isolation
     localStorage.clear();
   });
 
   afterEach(() => {
-    // 4. Verify that no unmatched HTTP requests are outstanding
     httpMock.verify();
+    localStorage.clear();
+    vi.unstubAllGlobals();
   });
 
   it('should be created', () => {
+    // Act and Assert
     expect(service).toBeTruthy();
   });
 
   it('should store JWT on successful login', () => {
-    const mockCredentials = { username: 'admin', password: 'password' };
-    const mockResponse = { token: 'mock-jwt-token' };
+    // Arrange
+    const credentials = {
+      username: 'admin',
+      password: 'password'
+    };
 
-    service.login(mockCredentials).subscribe();
+    const response = {
+      token: 'mock-jwt-token'
+    };
 
-    // Intercept the outgoing request
-    const req = httpMock.expectOne('/api/auth/login');
-    expect(req.request.method).toBe('POST');
-    // Simulate a successful server response
-    req.flush(mockResponse);
+    // Act
+    service.login(credentials).subscribe();
 
-    expect(localStorage.getItem('logistics_jwt')).toBe('mock-jwt-token');
+    const request = httpMock.expectOne('/api/auth/login');
+
+    request.flush(response);
+
+    // Assert
+    expect(request.request.method).toBe('POST');
+
+    expect(request.request.body).toEqual(credentials);
+
+    expect(localStorage.getItem('logistics_jwt'))
+      .toBe('mock-jwt-token');
+  });
+
+  it('should not store a token when the response has no token', () => {
+    // Arrange
+    const credentials = {
+      username: 'admin',
+      password: 'password'
+    };
+
+    // Act
+    service.login(credentials).subscribe();
+
+    const request = httpMock.expectOne('/api/auth/login');
+
+    request.flush({});
+
+    // Assert
+    expect(localStorage.getItem('logistics_jwt')).toBeNull();
   });
 
   it('should clear JWT and navigate to login on logout', () => {
-    localStorage.setItem('logistics_jwt', 'existing-token');
+    // Arrange
+    localStorage.setItem(
+      'logistics_jwt',
+      'existing-token'
+    );
 
+    // Act
     service.logout();
 
+    // Assert
     expect(localStorage.getItem('logistics_jwt')).toBeNull();
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/login']);
+
+    expect(mockRouter.navigate)
+      .toHaveBeenCalledWith(['/login']);
   });
 
   it('should return true for isLoggedIn when token exists', () => {
-    localStorage.setItem('logistics_jwt', 'some-token');
-    expect(service.isLoggedIn()).toBe(true);
+    // Arrange
+    localStorage.setItem(
+      'logistics_jwt',
+      'some-token'
+    );
+
+    // Act
+    const result = service.isLoggedIn();
+
+    // Assert
+    expect(result).toBe(true);
   });
 
   it('should return false for isLoggedIn when token does not exist', () => {
-    expect(service.isLoggedIn()).toBe(false);
+    // Act
+    const result = service.isLoggedIn();
+
+    // Assert
+    expect(result).toBe(false);
   });
 });

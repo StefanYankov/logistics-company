@@ -35,8 +35,8 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Implementation of the core Shipment Service.
- * Orchestrates the creation and retrieval of shipments, enforcing business rules and pricing.
+ * Implements shipment registration, lifecycle updates, pricing,
+ * authorization checks, tracking, and reporting.
  */
 @Slf4j
 @Service
@@ -55,87 +55,49 @@ public class ShipmentServiceImpl implements ShipmentService {
     private final ShipmentMapper shipmentMapper;
     private final UserRepository userRepository;
 
+    /**
+     * Registers a shipment, calculates its price, persists its add-ons,
+     * and records the initial lifecycle event.
+     *
+     * @param request        shipment registration data
+     * @param registeredById authenticated user ID
+     * @return the registered shipment
+     */
     @Override
     @Transactional
-    public StaffShipmentViewDto registerShipment(ShipmentCreationDto request, UUID registeredById) {
-        log.debug("Attempting to register a new shipment for Sender ID: {}", request.senderId());
+    public StaffShipmentViewDto registerShipment(
+            ShipmentCreationDto request,
+            UUID registeredById
+    ) {
+        Objects.requireNonNull(
+                request,
+                Constants.DeveloperErrors.DTO_NULL
+        );
+        Objects.requireNonNull(
+                registeredById,
+                Constants.DeveloperErrors.ENTITY_ID_NULL
+        );
 
-        Objects.requireNonNull(request, Constants.DeveloperErrors.DTO_NULL);
-        Objects.requireNonNull(registeredById, Constants.DeveloperErrors.ENTITY_ID_NULL);
+        log.debug(
+                "Attempting to register shipment for sender ID: {}",
+                request.senderId()
+        );
 
         Client sender = clientRepository.findById(request.senderId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                );
 
-        // --- XOR Validation for Receiver ---
-        boolean hasReceiverId = request.receiverId() != null;
-        boolean hasGuestDetails = request.receiverName() != null && !request.receiverName().isBlank() &&
-                request.receiverPhone() != null && !request.receiverPhone().isBlank();
+        Client receiver = resolveReceiver(request);
+        Employee registeredBy = resolveRegisteringEmployee(registeredById);
 
-        if (hasReceiverId == hasGuestDetails) {
-            throw new BusinessException(ErrorCode.SHIPMENT_RECEIVER_EXCLUSIVE);
-        }
+        LocationSelection origin = resolveOrigin(request);
+        LocationSelection destination = resolveDestination(request);
 
-        Client receiver = null;
-        if (hasReceiverId) {
-            receiver = clientRepository.findById(request.receiverId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        } else {
-            // Auto-Match Receivers
-            Optional<Client> matchedClientOpt = clientRepository.findByPhoneNumber(request.receiverPhone().trim());
-            if (matchedClientOpt.isPresent()) {
-                receiver = matchedClientOpt.get();
-                log.info("Auto-matched guest receiver phone [{}] to existing client ID: {}", request.receiverPhone(), receiver.getId());
-            }
-        }
-
-        User registeringUser = userRepository.findById(registeredById)
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-
-        Employee registeredBy = null;
-        if (registeringUser.getApplicationRole() == ApplicationRole.CLERK || registeringUser.getApplicationRole() == ApplicationRole.ADMIN) {
-            registeredBy = employeeRepository.findById(registeredById)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.EMPLOYEE_NOT_FOUND));
-        }
-
-        // --- XOR Validation for Origin ---
-        boolean hasOriginOfficeId = request.originOfficeId() != null;
-        boolean hasOriginAddress = request.originAddress() != null;
-
-        if (hasOriginOfficeId == hasOriginAddress) {
-            throw new BusinessException(ErrorCode.SHIPMENT_DESTINATION_EXCLUSIVE);
-        }
-
-        Office originOffice = null;
-        AddressDetails originAddressSnapshot = null;
-
-        if (hasOriginOfficeId) {
-            originOffice = officeRepository.findById(request.originOfficeId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.OFFICE_NOT_FOUND));
-        } else {
-            originAddressSnapshot = buildAddressDetails(request.originAddress());
-        }
-
-        // --- XOR Validation for Destination ---
-        boolean hasDeliveryOfficeId = request.deliveryOfficeId() != null;
-        boolean hasDeliveryAddress = request.deliveryAddress() != null;
-
-        if (hasDeliveryOfficeId == hasDeliveryAddress) {
-            throw new BusinessException(ErrorCode.SHIPMENT_DESTINATION_EXCLUSIVE);
-        }
-
-        Office deliveryOffice = null;
-        AddressDetails deliveryAddressSnapshot = null;
-
-        if (hasDeliveryOfficeId) {
-            deliveryOffice = officeRepository.findById(request.deliveryOfficeId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.OFFICE_NOT_FOUND));
-        } else {
-            deliveryAddressSnapshot = buildAddressDetails(request.deliveryAddress());
-        }
-
-        BigDecimal totalPrice = pricingService.calculatePrice(request);
-
-        String trackingNumber = "TRK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        PricingCalculation pricingCalculation =
+                pricingService.calculate(request);
 
         PackageDetails packageDetails = PackageDetails.builder()
                 .type(request.type())
@@ -146,440 +108,540 @@ public class ShipmentServiceImpl implements ShipmentService {
                 .build();
 
         ShipmentFinancials financials = ShipmentFinancials.builder()
-                .totalPrice(totalPrice)
+                .totalPrice(pricingCalculation.totalPrice())
                 .paidBy(request.paidBy())
                 .isPaid(false)
                 .build();
+
+        String trackingNumber = generateTrackingNumber();
 
         Shipment shipment = Shipment.builder()
                 .trackingNumber(trackingNumber)
                 .sender(sender)
                 .receiver(receiver)
-                .receiverName(receiver == null ? request.receiverName() : null)
-                .receiverPhone(receiver == null ? request.receiverPhone() : null)
-                .receiverEmail(receiver == null ? request.receiverEmail() : null)
+                .receiverName(
+                        receiver == null
+                                ? request.receiverName()
+                                : null
+                )
+                .receiverPhone(
+                        receiver == null
+                                ? request.receiverPhone()
+                                : null
+                )
+                .receiverEmail(
+                        receiver == null
+                                ? request.receiverEmail()
+                                : null
+                )
                 .registeredBy(registeredBy)
                 .packageDetails(packageDetails)
                 .financials(financials)
                 .status(ShipmentStatus.REGISTERED)
-                .originOffice(originOffice)
-                .originAddressSnapshot(originAddressSnapshot)
-                .deliveryOffice(deliveryOffice)
-                .deliveryAddressSnapshot(deliveryAddressSnapshot)
+                .originOffice(origin.office())
+                .originAddressSnapshot(origin.address())
+                .deliveryOffice(destination.office())
+                .deliveryAddressSnapshot(destination.address())
                 .build();
 
         Shipment savedShipment = shipmentRepository.save(shipment);
 
-        // Process Addons
-        if (request.selectedServiceIds() != null && !request.selectedServiceIds().isEmpty()) {
-            Set<ServiceCatalog> selectedServices = new HashSet<>(serviceCatalogRepository.findAllById(request.selectedServiceIds()));
+        replaceShipmentAddons(
+                savedShipment,
+                request.selectedServiceIds(),
+                pricingCalculation.appliedAddonCosts()
+        );
 
-            if (selectedServices.size() != request.selectedServiceIds().size()) {
-                throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
-            }
-
-            for (ServiceCatalog service : selectedServices) {
-                ShipmentAddon addon = new ShipmentAddon();
-                addon.setShipment(savedShipment);
-                addon.setServiceCatalog(service);
-
-                BigDecimal appliedCost = BigDecimal.ZERO;
-                if (service.getPricingType() == PricingType.FIXED_AMOUNT) {
-                    appliedCost = service.getPricingValue();
-                } else if (service.getPricingType() == PricingType.PERCENTAGE_OF_BASE) {
-                    BigDecimal surcharge = totalPrice.multiply(service.getPricingValue());
-                    appliedCost = surcharge;
-                }
-                addon.setAppliedCost(appliedCost);
-                shipmentAddonRepository.save(addon);
-            }
-        }
-
-        ShipmentStatusHistory initialHistory = ShipmentStatusHistory.builder()
-                .shipment(savedShipment)
-                .status(ShipmentStatus.REGISTERED)
-                .notes("Shipment officially registered into the system.")
-                .build();
+        ShipmentStatusHistory initialHistory =
+                ShipmentStatusHistory.builder()
+                        .shipment(savedShipment)
+                        .status(ShipmentStatus.REGISTERED)
+                        .notes(
+                                "Shipment officially registered into the system."
+                        )
+                        .build();
 
         historyRepository.save(initialHistory);
 
-        // TODO: Implement a geographic or load-balanced auto-assignment algorithm for address pickups.
-        log.info("Successfully registered Shipment with Tracking Number: {}", trackingNumber);
-
-        return shipmentMapper.toStaffView(savedShipment);
-    }
-
-    @Override
-    @Transactional
-    public StaffShipmentViewDto updateShipment(UUID shipmentId, ShipmentUpdateDto dto, CustomUserDetails userDetails) {
-        log.debug("User {} attempting to update shipment {}", userDetails.getId(), shipmentId);
-
-        Objects.requireNonNull(dto, Constants.DeveloperErrors.DTO_NULL);
-        Objects.requireNonNull(userDetails, Constants.DeveloperErrors.DTO_NULL);
-
-        Shipment shipment = shipmentRepository.findById(shipmentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-
-        if (userDetails.getApplicationRole() == ApplicationRole.CLIENT) {
-            if (!shipment.getSender().getId().equals(userDetails.getId())) {
-                log.warn("Client {} attempted to edit shipment {} belonging to a different sender", userDetails.getId(), shipmentId);
-                throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
-            }
-        }
-
-        if (shipment.getStatus() != ShipmentStatus.REGISTERED) {
-            log.warn("Attempt to update shipment {} failed. Current status is {}. Only REGISTERED shipments can be edited.", shipmentId, shipment.getStatus());
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
-        }
-
-        if (dto.type() != null) {
-            shipment.getPackageDetails().setType(dto.type());
-        }
-        if (dto.weight() != null) {
-            shipment.getPackageDetails().setWeight(dto.weight());
-        }
-        if (dto.length() != null) shipment.getPackageDetails().setLength(dto.length());
-        if (dto.width() != null) shipment.getPackageDetails().setWidth(dto.width());
-        if (dto.height() != null) shipment.getPackageDetails().setHeight(dto.height());
-
-        if (dto.receiverName() != null && !dto.receiverName().isBlank())
-            shipment.setReceiverName(dto.receiverName());
-        if (dto.receiverPhone() != null && !dto.receiverPhone().isBlank())
-            shipment.setReceiverPhone(dto.receiverPhone());
-        if (dto.receiverEmail() != null) shipment.setReceiverEmail(dto.receiverEmail());
-
-        if (dto.paidBy() != null) shipment.getFinancials().setPaidBy(dto.paidBy());
-        if (dto.isPaid() != null) shipment.getFinancials().setPaid(dto.isPaid());
-
-        boolean hasDeliveryOfficeId = dto.deliveryOfficeId() != null;
-        boolean hasDeliveryAddress = dto.deliveryAddress() != null;
-
-        if (hasDeliveryOfficeId && hasDeliveryAddress) {
-            throw new BusinessException(ErrorCode.SHIPMENT_DESTINATION_EXCLUSIVE);
-        }
-
-        if (hasDeliveryOfficeId) {
-            Office deliveryOffice = officeRepository.findById(dto.deliveryOfficeId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.OFFICE_NOT_FOUND));
-            shipment.setDeliveryOffice(deliveryOffice);
-            shipment.setDeliveryAddressSnapshot(null);
-        } else if (hasDeliveryAddress) {
-            AddressDetails deliveryAddressSnapshot = buildAddressDetails(dto.deliveryAddress());
-            shipment.setDeliveryAddressSnapshot(deliveryAddressSnapshot);
-            shipment.setDeliveryOffice(null);
-        }
-
-        ShipmentCreationDto tempCreationDto = convertToCreationDtoForPricing(shipment, dto.selectedServiceIds());
-        BigDecimal newTotalPrice = pricingService.calculatePrice(tempCreationDto);
-        shipment.getFinancials().setTotalPrice(newTotalPrice);
-
-        if (dto.selectedServiceIds() != null) {
-            shipmentAddonRepository.deleteAll(shipment.getAddons());
-            shipment.getAddons().clear();
-
-            if (!dto.selectedServiceIds().isEmpty()) {
-                Set<ServiceCatalog> selectedServices = new HashSet<>(serviceCatalogRepository.findAllById(dto.selectedServiceIds()));
-                if (selectedServices.size() != dto.selectedServiceIds().size()) {
-                    throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
-                }
-
-                for (ServiceCatalog service : selectedServices) {
-                    ShipmentAddon addon = new ShipmentAddon();
-                    addon.setShipment(shipment);
-                    addon.setServiceCatalog(service);
-
-                    BigDecimal appliedCost = BigDecimal.ZERO;
-                    if (service.getPricingType() == PricingType.FIXED_AMOUNT) {
-                        appliedCost = service.getPricingValue();
-                    } else if (service.getPricingType() == PricingType.PERCENTAGE_OF_BASE) {
-                        BigDecimal surcharge = newTotalPrice.multiply(service.getPricingValue());
-                        appliedCost = surcharge;
-                    }
-                    addon.setAppliedCost(appliedCost);
-                    shipment.getAddons().add(addon);
-                    shipmentAddonRepository.save(addon);
-                }
-            }
-        }
-
-        Shipment savedShipment = shipmentRepository.save(shipment);
-
-        ShipmentStatusHistory updateHistory = ShipmentStatusHistory.builder()
-                .shipment(savedShipment)
-                .status(ShipmentStatus.REGISTERED)
-                .notes("Shipment details updated by " + userDetails.getApplicationRole().name())
-                .build();
-        historyRepository.save(updateHistory);
-
-        log.info("Successfully updated Shipment with Tracking Number: {}", shipment.getTrackingNumber());
+        log.info(
+                "Successfully registered shipment with tracking number: {}",
+                trackingNumber
+        );
 
         return shipmentMapper.toStaffView(savedShipment);
     }
 
     /**
-     * Helper method to map existing Shipment entity data to a ShipmentCreationDto
-     * specifically for the purpose of feeding it to the PricingService.
+     * Updates editable shipment data while the shipment remains registered.
+     *
+     * @param shipmentId shipment ID
+     * @param dto shipment update data
+     * @param userDetails authenticated user
+     * @return the updated shipment
      */
-    private ShipmentCreationDto convertToCreationDtoForPricing(Shipment shipment, Set<Long> newServiceIds) {
-        AddressDetailsDto deliveryAddressDto = null;
-        if (shipment.getDeliveryAddressSnapshot() != null) {
-            AddressDetails addr = shipment.getDeliveryAddressSnapshot();
-            deliveryAddressDto = new AddressDetailsDto(
-                    addr.getCity().getId(),
-                    addr.getStreet(),
-                    addr.getDistrict(),
-                    addr.getBuilding(),
-                    addr.getEntrance(),
-                    addr.getFloor(),
-                    addr.getApartment(),
-                    addr.getLatitude(),
-                    addr.getLongitude()
+    @Override
+    @Transactional
+    public StaffShipmentViewDto updateShipment(
+            UUID shipmentId,
+            ShipmentUpdateDto dto,
+            CustomUserDetails userDetails
+    ) {
+        Objects.requireNonNull(
+                dto,
+                Constants.DeveloperErrors.DTO_NULL
+        );
+        Objects.requireNonNull(
+                userDetails,
+                Constants.DeveloperErrors.DTO_NULL
+        );
+
+        log.debug(
+                "User {} attempting to update shipment {}",
+                userDetails.getId(),
+                shipmentId
+        );
+
+        Shipment shipment = shipmentRepository.findById(shipmentId)
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                );
+
+        validateShipmentUpdateAccess(shipment, userDetails);
+        validateShipmentCanBeUpdated(shipment);
+
+        updatePackageDetails(shipment, dto);
+        updateReceiverDetails(shipment, dto);
+        updateFinancialDetails(shipment, dto);
+        updateDeliveryDestination(shipment, dto);
+
+        ShipmentCreationDto pricingRequest =
+                convertToCreationDtoForPricing(
+                        shipment,
+                        dto.selectedServiceIds()
+                );
+
+        PricingCalculation pricingCalculation =
+                pricingService.calculate(pricingRequest);
+
+        shipment.getFinancials().setTotalPrice(
+                pricingCalculation.totalPrice()
+        );
+
+        if (dto.selectedServiceIds() != null) {
+            replaceShipmentAddons(
+                    shipment,
+                    dto.selectedServiceIds(),
+                    pricingCalculation.appliedAddonCosts()
             );
         }
 
-        return ShipmentCreationDto.builder()
-                .senderId(shipment.getSender().getId())
-                .receiverId(shipment.getReceiver() != null ? shipment.getReceiver().getId() : null)
-                .type(shipment.getPackageDetails().getType())
-                .weight(shipment.getPackageDetails().getWeight())
-                .length(shipment.getPackageDetails().getLength())
-                .width(shipment.getPackageDetails().getWidth())
-                .height(shipment.getPackageDetails().getHeight())
-                .paidBy(shipment.getFinancials().getPaidBy())
-                .originOfficeId(shipment.getOriginOffice() != null ? shipment.getOriginOffice().getId() : null)
-                .deliveryOfficeId(shipment.getDeliveryOffice() != null ? shipment.getDeliveryOffice().getId() : null)
-                .deliveryAddress(deliveryAddressDto)
-                .selectedServiceIds(newServiceIds != null ? newServiceIds : shipment.getAddons().stream().map(a -> a.getServiceCatalog().getId()).collect(Collectors.toSet()))
-                .build();
+        Shipment savedShipment = shipmentRepository.save(shipment);
+
+        ShipmentStatusHistory updateHistory =
+                ShipmentStatusHistory.builder()
+                        .shipment(savedShipment)
+                        .status(ShipmentStatus.REGISTERED)
+                        .notes(
+                                "Shipment details updated by "
+                                        + userDetails
+                                        .getApplicationRole()
+                                        .name()
+                        )
+                        .build();
+
+        historyRepository.save(updateHistory);
+
+        log.info(
+                "Successfully updated shipment with tracking number: {}",
+                shipment.getTrackingNumber()
+        );
+
+        return shipmentMapper.toStaffView(savedShipment);
     }
 
-
+    /**
+     * Changes the shipment lifecycle status and records the transition.
+     *
+     * @param shipmentId shipment ID
+     * @param request status update data
+     * @param userDetails authenticated user
+     * @return the updated shipment
+     */
     @Override
     @Transactional
-    public StaffShipmentViewDto updateShipmentStatus(UUID shipmentId, ShipmentStatusUpdateDto request, CustomUserDetails userDetails) {
-        log.debug("User {} attempting to update status for shipment {}", userDetails.getId(), shipmentId);
+    public StaffShipmentViewDto updateShipmentStatus(
+            UUID shipmentId,
+            ShipmentStatusUpdateDto request,
+            CustomUserDetails userDetails
+    ) {
+        Objects.requireNonNull(
+                request,
+                Constants.DeveloperErrors.DTO_NULL
+        );
+        Objects.requireNonNull(
+                userDetails,
+                Constants.DeveloperErrors.DTO_NULL
+        );
 
-        Objects.requireNonNull(request, Constants.DeveloperErrors.DTO_NULL);
-        Objects.requireNonNull(userDetails, Constants.DeveloperErrors.DTO_NULL);
+        log.debug(
+                "User {} attempting to update status for shipment {}",
+                userDetails.getId(),
+                shipmentId
+        );
 
         Shipment shipment = shipmentRepository.findById(shipmentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                );
 
-        validateStatusTransition(shipment.getStatus(), request.newStatus());
+        validateStatusTransition(
+                shipment.getStatus(),
+                request.newStatus()
+        );
 
-        if (request.newStatus() == ShipmentStatus.DELIVERED) {
-            if (userDetails.getApplicationRole() == ApplicationRole.COURIER) {
-                Employee employee = employeeRepository.findById(userDetails.getId())
-                        .orElseThrow(() -> new BusinessException(ErrorCode.EMPLOYEE_NOT_FOUND));
-                shipment.setDeliveredBy((Courier) employee);
-            } else if (userDetails.getApplicationRole() == ApplicationRole.CLERK) {
-                if (shipment.getStatus() != ShipmentStatus.AT_DELIVERY_OFFICE && shipment.getStatus() != ShipmentStatus.DELIVERED) {
-                    log.warn("Clerk user {} attempted to mark shipment {} as DELIVERED while it is not at an office (Current status: {})", userDetails.getId(), shipmentId, shipment.getStatus());
-                    throw new BusinessException(ErrorCode.VALIDATION_FAILED);
-                }
-            } else {
-                log.warn("Unauthorized role {} attempted to mark shipment {} as DELIVERED", userDetails.getApplicationRole(), shipmentId);
-                throw new BusinessException(ErrorCode.VALIDATION_FAILED);
-            }
-        }
+        applyDeliveryRoleRules(
+                shipment,
+                request.newStatus(),
+                userDetails
+        );
 
-        if (request.newStatus() == ShipmentStatus.OUT_FOR_DELIVERY) {
-            if (userDetails.getApplicationRole() != ApplicationRole.COURIER) {
-                log.warn("Non-courier user {} attempted to mark shipment {} as OUT_FOR_DELIVERY", userDetails.getId(), shipmentId);
-                throw new BusinessException(ErrorCode.VALIDATION_FAILED);
-            }
-            Employee employee = employeeRepository.findById(userDetails.getId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.EMPLOYEE_NOT_FOUND));
-            shipment.setCurrentCourier((Courier) employee);
-            shipment.setCurrentOffice(null);
-        }
-
-        Office locationOffice = null;
-        if (request.locationOfficeId() != null) {
-            locationOffice = officeRepository.findById(request.locationOfficeId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.OFFICE_NOT_FOUND));
-
-            if (request.newStatus() == ShipmentStatus.AT_DELIVERY_OFFICE || request.newStatus() == ShipmentStatus.IN_TRANSIT) {
-                shipment.setCurrentOffice(locationOffice);
-                shipment.setCurrentCourier(null);
-            }
-        }
+        updateCurrentLocation(
+                shipment,
+                request,
+                userDetails
+        );
 
         shipment.setStatus(request.newStatus());
+
         Shipment updatedShipment = shipmentRepository.save(shipment);
 
-        ShipmentStatusHistory history = ShipmentStatusHistory.builder()
-                .shipment(updatedShipment)
-                .status(request.newStatus())
-                .location(locationOffice)
-                .notes(request.notes())
-                .build();
+        Office locationOffice = resolveOptionalOffice(
+                request.locationOfficeId()
+        );
+
+        ShipmentStatusHistory history =
+                ShipmentStatusHistory.builder()
+                        .shipment(updatedShipment)
+                        .status(request.newStatus())
+                        .location(locationOffice)
+                        .notes(request.notes())
+                        .build();
+
         historyRepository.save(history);
 
-        log.info("Shipment {} successfully updated to status {}", shipmentId, request.newStatus());
+        log.info(
+                "Shipment {} successfully updated to status {}",
+                shipmentId,
+                request.newStatus()
+        );
 
         return shipmentMapper.toStaffView(updatedShipment);
     }
 
+    /**
+     * Assigns a courier to collect a shipment from a sender address.
+     *
+     * @param shipmentId shipment ID
+     * @param courierId courier ID
+     * @param userDetails authenticated user
+     * @return the updated shipment
+     */
     @Override
     @Transactional
-    public StaffShipmentViewDto assignPickup(UUID shipmentId, UUID courierId, CustomUserDetails userDetails) {
-        log.debug("User {} attempting to assign pickup for shipment {} to courier {}", userDetails.getId(), shipmentId, courierId);
+    public StaffShipmentViewDto assignPickup(
+            UUID shipmentId,
+            UUID courierId,
+            CustomUserDetails userDetails
+    ) {
+        Objects.requireNonNull(
+                userDetails,
+                Constants.DeveloperErrors.DTO_NULL
+        );
+
+        log.debug(
+                "User {} assigning shipment {} to courier {}",
+                userDetails.getId(),
+                shipmentId,
+                courierId
+        );
 
         Shipment shipment = shipmentRepository.findById(shipmentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                );
 
         Employee employee = employeeRepository.findById(courierId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                );
 
         if (!(employee instanceof Courier courier)) {
-            log.warn("Attempted to assign pickup to an employee {} that is not a courier", courierId);
-            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+            throw new BusinessException(
+                    ErrorCode.RESOURCE_NOT_FOUND
+            );
         }
 
         if (shipment.getStatus() != ShipmentStatus.REGISTERED) {
-            log.warn("Cannot assign pickup. Shipment {} is not in REGISTERED status (Current: {})", shipmentId, shipment.getStatus());
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_FAILED
+            );
         }
 
         if (shipment.getOriginOffice() != null) {
-            log.warn("Cannot assign pickup. Shipment {} originates from an office, not an address.", shipmentId);
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_FAILED
+            );
         }
 
         shipment.setCurrentCourier(courier);
-        Shipment updatedShipment = shipmentRepository.save(shipment);
 
-        ShipmentStatusHistory history = ShipmentStatusHistory.builder()
-                .shipment(updatedShipment)
-                .status(ShipmentStatus.REGISTERED)
-                .notes("Assigned to courier " + courier.getFirstName() + " " + courier.getLastName() + " for pickup.")
-                .build();
+        Shipment updatedShipment =
+                shipmentRepository.save(shipment);
+
+        ShipmentStatusHistory history =
+                ShipmentStatusHistory.builder()
+                        .shipment(updatedShipment)
+                        .status(ShipmentStatus.REGISTERED)
+                        .notes(
+                                "Assigned to courier "
+                                        + courier.getFirstName()
+                                        + " "
+                                        + courier.getLastName()
+                                        + " for pickup."
+                        )
+                        .build();
+
         historyRepository.save(history);
 
         return shipmentMapper.toStaffView(updatedShipment);
     }
 
-
+    /**
+     * Retrieves a shipment while enforcing client ownership rules.
+     */
     @Override
     @Transactional(readOnly = true)
-    public StaffShipmentViewDto getShipmentById(UUID shipmentId, UUID requestingUserId, ApplicationRole role) {
-        Shipment shipment = shipmentRepository.findById(shipmentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    public StaffShipmentViewDto getShipmentById(
+            UUID shipmentId,
+            UUID requestingUserId,
+            ApplicationRole role
+    ) {
+        Shipment shipment = findShipmentOrThrow(shipmentId);
 
-        if (role == ApplicationRole.CLIENT) {
-            boolean isSender = shipment.getSender().getId().equals(requestingUserId);
-            boolean isReceiver = shipment.getReceiver() != null && shipment.getReceiver().getId().equals(requestingUserId);
-            if (!isSender && !isReceiver) {
-                throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
-            }
-        }
+        validateShipmentVisibility(
+                shipment,
+                requestingUserId,
+                role
+        );
 
         return shipmentMapper.toStaffView(shipment);
     }
 
+    /**
+     * Retrieves full shipment details for an authorized user.
+     */
     @Override
     @Transactional(readOnly = true)
-    public StaffShipmentViewDto getStaffShipmentDetails(UUID shipmentId, UUID requestingUserId, ApplicationRole role) {
-        Shipment shipment = shipmentRepository.findById(shipmentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    public StaffShipmentViewDto getStaffShipmentDetails(
+            UUID shipmentId,
+            UUID requestingUserId,
+            ApplicationRole role
+    ) {
+        Shipment shipment = findShipmentOrThrow(shipmentId);
 
-        if (role == ApplicationRole.CLIENT) {
-            boolean isSender = shipment.getSender().getId().equals(requestingUserId);
-            boolean isReceiver = shipment.getReceiver() != null && shipment.getReceiver().getId().equals(requestingUserId);
-            if (!isSender && !isReceiver) {
-                throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
-            }
-        }
+        validateShipmentVisibility(
+                shipment,
+                requestingUserId,
+                role
+        );
 
         return shipmentMapper.toStaffView(shipment);
     }
 
-
+    /**
+     * Retrieves the restricted public shipment representation.
+     */
     @Override
     @Transactional(readOnly = true)
-    public PublicShipmentViewDto getShipmentByTrackingNumber(String trackingNumber) {
-        log.debug("Looking up shipment by tracking number: {}", trackingNumber);
-
+    public PublicShipmentViewDto getShipmentByTrackingNumber(
+            String trackingNumber
+    ) {
         if (trackingNumber == null || trackingNumber.isBlank()) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_FAILED
+            );
         }
 
-        Shipment shipment = shipmentRepository.findByTrackingNumber(trackingNumber)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        Shipment shipment = shipmentRepository
+                .findByTrackingNumber(trackingNumber)
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                );
 
         return shipmentMapper.toPublicView(shipment);
     }
 
+    /**
+     * Retrieves shipments assigned to a courier for final delivery.
+     */
     @Override
     @Transactional(readOnly = true)
-    public Page<StaffShipmentViewDto> getMyDeliveries(UUID courierId, Pageable pageable) {
-        return shipmentRepository.findByCurrentCourier_IdAndStatus(courierId, ShipmentStatus.OUT_FOR_DELIVERY, pageable)
+    public Page<StaffShipmentViewDto> getMyDeliveries(
+            UUID courierId,
+            Pageable pageable
+    ) {
+        return shipmentRepository
+                .findByCurrentCourier_IdAndStatus(
+                        courierId,
+                        ShipmentStatus.OUT_FOR_DELIVERY,
+                        pageable
+                )
                 .map(shipmentMapper::toStaffView);
     }
 
+    /**
+     * Retrieves address-origin shipments assigned to a courier for pickup.
+     */
     @Override
     @Transactional(readOnly = true)
-    public Page<StaffShipmentViewDto> getMyPickups(UUID courierId, Pageable pageable) {
-        return shipmentRepository.findByCurrentCourier_IdAndStatusAndOriginOfficeIsNull(courierId, ShipmentStatus.REGISTERED, pageable)
+    public Page<StaffShipmentViewDto> getMyPickups(
+            UUID courierId,
+            Pageable pageable
+    ) {
+        return shipmentRepository
+                .findByCurrentCourier_IdAndStatusAndOriginOfficeIsNull(
+                        courierId,
+                        ShipmentStatus.REGISTERED,
+                        pageable
+                )
                 .map(shipmentMapper::toStaffView);
     }
 
+    /**
+     * Retrieves shipments sent by a client.
+     */
     @Override
     @Transactional(readOnly = true)
-    public Page<StaffShipmentViewDto> getShipmentsBySender(UUID senderId, Pageable pageable) {
-        return shipmentRepository.findBySender_Id(senderId, pageable)
+    public Page<StaffShipmentViewDto> getShipmentsBySender(
+            UUID senderId,
+            Pageable pageable
+    ) {
+        return shipmentRepository.findBySender_Id(
+                        senderId,
+                        pageable
+                )
                 .map(shipmentMapper::toStaffView);
     }
 
+    /**
+     * Retrieves shipments received by a client.
+     */
     @Override
     @Transactional(readOnly = true)
-    public Page<StaffShipmentViewDto> getShipmentsByReceiver(UUID receiverId, Pageable pageable) {
-        return shipmentRepository.findByReceiver_Id(receiverId, pageable)
+    public Page<StaffShipmentViewDto> getShipmentsByReceiver(
+            UUID receiverId,
+            Pageable pageable
+    ) {
+        return shipmentRepository.findByReceiver_Id(
+                        receiverId,
+                        pageable
+                )
                 .map(shipmentMapper::toStaffView);
     }
 
+    /**
+     * Retrieves shipments registered by a specific employee.
+     */
     @Override
     @Transactional(readOnly = true)
-    public Page<StaffShipmentViewDto> getShipmentsRegisteredByEmployee(UUID employeeId, Pageable pageable) {
-        return shipmentRepository.findByRegisteredBy_Id(employeeId, pageable)
+    public Page<StaffShipmentViewDto>
+    getShipmentsRegisteredByEmployee(
+            UUID employeeId,
+            Pageable pageable
+    ) {
+        return shipmentRepository.findByRegisteredBy_Id(
+                        employeeId,
+                        pageable
+                )
                 .map(shipmentMapper::toStaffView);
     }
 
+    /**
+     * Retrieves all shipments not marked as delivered.
+     */
     @Override
     @Transactional(readOnly = true)
-    public Page<StaffShipmentViewDto> getPendingShipments(Pageable pageable) {
-        return shipmentRepository.findByStatusNot(ShipmentStatus.DELIVERED, pageable)
+    public Page<StaffShipmentViewDto> getPendingShipments(
+            Pageable pageable
+    ) {
+        return shipmentRepository.findByStatusNot(
+                        ShipmentStatus.DELIVERED,
+                        pageable
+                )
                 .map(shipmentMapper::toStaffView);
     }
 
+    /**
+     * Retrieves all shipments.
+     */
     @Override
     @Transactional(readOnly = true)
-    public Page<StaffShipmentViewDto> getAllShipments(Pageable pageable) {
+    public Page<StaffShipmentViewDto> getAllShipments(
+            Pageable pageable
+    ) {
         return shipmentRepository.findAll(pageable)
                 .map(shipmentMapper::toStaffView);
     }
 
+    /**
+     * Calculates shipment revenue for an inclusive UTC date range.
+     */
     @Override
     @Transactional(readOnly = true)
-    public RevenueReportDto getCompanyRevenue(LocalDate startDate, LocalDate endDate) {
-        log.debug("Calculating total revenue from {} to {}", startDate, endDate);
-
+    public RevenueReportDto getCompanyRevenue(
+            LocalDate startDate,
+            LocalDate endDate
+    ) {
         if (startDate == null || endDate == null) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_FAILED
+            );
         }
 
         if (startDate.isAfter(endDate)) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_FAILED
+            );
         }
 
-        // Convert Calendar dates to precise Universal Time boundaries (UTC)
-        Instant startInstant = startDate.atStartOfDay().toInstant(ZoneOffset.UTC);
-        Instant endInstant = endDate.atTime(23, 59, 59, 999999999).toInstant(ZoneOffset.UTC);
+        Instant startInstant = startDate
+                .atStartOfDay()
+                .toInstant(ZoneOffset.UTC);
 
-        BigDecimal rawRevenue = shipmentRepository.calculateTotalRevenue(startInstant, endInstant);
+        Instant endInstant = endDate
+                .atTime(23, 59, 59, 999_999_999)
+                .toInstant(ZoneOffset.UTC);
 
-        BigDecimal totalRevenue = rawRevenue != null ? rawRevenue : BigDecimal.ZERO;
+        BigDecimal rawRevenue =
+                shipmentRepository.calculateTotalRevenue(
+                        startInstant,
+                        endInstant
+                );
+
+        BigDecimal totalRevenue =
+                rawRevenue != null
+                        ? rawRevenue
+                        : BigDecimal.ZERO;
 
         return RevenueReportDto.builder()
                 .totalRevenue(totalRevenue)
@@ -588,38 +650,655 @@ public class ShipmentServiceImpl implements ShipmentService {
                 .build();
     }
 
-    // --- Private Helper Methods ---
+    /**
+     * Resolves a registered or guest shipment receiver.
+     */
+    private Client resolveReceiver(ShipmentCreationDto request) {
+        boolean hasReceiverId = request.receiverId() != null;
 
-    private void validateStatusTransition(ShipmentStatus currentStatus, ShipmentStatus newStatus) {
-        boolean isValid = switch (currentStatus) {
-            case REGISTERED -> newStatus == ShipmentStatus.IN_TRANSIT;
-            case IN_TRANSIT -> newStatus == ShipmentStatus.AT_DELIVERY_OFFICE || newStatus == ShipmentStatus.OUT_FOR_DELIVERY;
-            case AT_DELIVERY_OFFICE -> newStatus == ShipmentStatus.OUT_FOR_DELIVERY || newStatus == ShipmentStatus.DELIVERED;
-            case OUT_FOR_DELIVERY -> newStatus == ShipmentStatus.DELIVERED || newStatus == ShipmentStatus.AT_DELIVERY_OFFICE;
-            case DELIVERED -> false;
-        };
+        boolean hasGuestDetails =
+                request.receiverName() != null
+                        && !request.receiverName().isBlank()
+                        && request.receiverPhone() != null
+                        && !request.receiverPhone().isBlank();
 
-        if (!isValid) {
-            log.warn("Invalid status transition attempted: {} -> {}", currentStatus, newStatus);
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED);
+        if (hasReceiverId == hasGuestDetails) {
+            throw new BusinessException(
+                    ErrorCode.SHIPMENT_RECEIVER_EXCLUSIVE
+            );
+        }
+
+        if (hasReceiverId) {
+            return clientRepository.findById(request.receiverId())
+                    .orElseThrow(() ->
+                            new BusinessException(
+                                    ErrorCode.RESOURCE_NOT_FOUND
+                            )
+                    );
+        }
+
+        Optional<Client> matchedClient =
+                clientRepository.findByPhoneNumber(
+                        request.receiverPhone().trim()
+                );
+
+        if (matchedClient.isPresent()) {
+            log.info(
+                    "Matched receiver phone {} to client ID {}",
+                    request.receiverPhone(),
+                    matchedClient.get().getId()
+            );
+        }
+
+        return matchedClient.orElse(null);
+    }
+
+    /**
+     * Resolves the employee registering the shipment.
+     */
+    private Employee resolveRegisteringEmployee(UUID registeredById) {
+        User registeringUser = userRepository.findById(registeredById)
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.USER_NOT_FOUND
+                        )
+                );
+
+        if (registeringUser.getApplicationRole()
+                != ApplicationRole.CLERK
+                && registeringUser.getApplicationRole()
+                != ApplicationRole.ADMIN) {
+            return null;
+        }
+
+        return employeeRepository.findById(registeredById)
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.EMPLOYEE_NOT_FOUND
+                        )
+                );
+    }
+
+    /**
+     * Resolves the shipment origin as either an office or an address.
+     */
+    private LocationSelection resolveOrigin(
+            ShipmentCreationDto request
+    ) {
+        boolean hasOffice = request.originOfficeId() != null;
+        boolean hasAddress = request.originAddress() != null;
+
+        if (hasOffice == hasAddress) {
+            throw new BusinessException(
+                    ErrorCode.SHIPMENT_DESTINATION_EXCLUSIVE
+            );
+        }
+
+        if (hasOffice) {
+            Office office = officeRepository.findById(
+                            request.originOfficeId()
+                    )
+                    .orElseThrow(() ->
+                            new BusinessException(
+                                    ErrorCode.OFFICE_NOT_FOUND
+                            )
+                    );
+
+            return new LocationSelection(office, null);
+        }
+
+        return new LocationSelection(
+                null,
+                buildAddressDetails(request.originAddress())
+        );
+    }
+
+    /**
+     * Resolves the shipment destination as either an office or an address.
+     */
+    private LocationSelection resolveDestination(
+            ShipmentCreationDto request
+    ) {
+        boolean hasOffice = request.deliveryOfficeId() != null;
+        boolean hasAddress = request.deliveryAddress() != null;
+
+        if (hasOffice == hasAddress) {
+            throw new BusinessException(
+                    ErrorCode.SHIPMENT_DESTINATION_EXCLUSIVE
+            );
+        }
+
+        if (hasOffice) {
+            Office office = officeRepository.findById(
+                            request.deliveryOfficeId()
+                    )
+                    .orElseThrow(() ->
+                            new BusinessException(
+                                    ErrorCode.OFFICE_NOT_FOUND
+                            )
+                    );
+
+            return new LocationSelection(office, null);
+        }
+
+        return new LocationSelection(
+                null,
+                buildAddressDetails(request.deliveryAddress())
+        );
+    }
+
+    /**
+     * Replaces shipment add-ons using costs returned by the pricing service.
+     */
+    private void replaceShipmentAddons(
+            Shipment shipment,
+            Set<Long> selectedServiceIds,
+            Map<Long, BigDecimal> appliedAddonCosts
+    ) {
+        if (shipment.getAddons() == null) {
+            shipment.setAddons(new HashSet<>());
+        }
+
+        if (!shipment.getAddons().isEmpty()) {
+            shipmentAddonRepository.deleteAll(
+                    shipment.getAddons()
+            );
+            shipment.getAddons().clear();
+        }
+
+        if (selectedServiceIds == null
+                || selectedServiceIds.isEmpty()) {
+            return;
+        }
+
+        List<ServiceCatalog> selectedServices =
+                serviceCatalogRepository.findAllById(
+                        selectedServiceIds
+                );
+
+        if (selectedServices.size()
+                != selectedServiceIds.size()) {
+            throw new BusinessException(
+                    ErrorCode.RESOURCE_NOT_FOUND
+            );
+        }
+
+        for (ServiceCatalog service : selectedServices) {
+            BigDecimal appliedCost =
+                    appliedAddonCosts.get(service.getId());
+
+            if (appliedCost == null) {
+                throw new BusinessException(
+                        ErrorCode.INTERNAL_SERVER_ERROR
+                );
+            }
+
+            ShipmentAddon addon = new ShipmentAddon();
+            addon.setShipment(shipment);
+            addon.setServiceCatalog(service);
+            addon.setAppliedCost(appliedCost);
+
+            shipment.getAddons().add(addon);
+            shipmentAddonRepository.save(addon);
         }
     }
 
-    private AddressDetails buildAddressDetails(AddressDetailsDto dto) {
+    /**
+     * Validates that a client can update only a shipment they sent.
+     */
+    private void validateShipmentUpdateAccess(
+            Shipment shipment,
+            CustomUserDetails userDetails
+    ) {
+        if (userDetails.getApplicationRole()
+                != ApplicationRole.CLIENT) {
+            return;
+        }
+
+        if (!shipment.getSender()
+                .getId()
+                .equals(userDetails.getId())) {
+            throw new BusinessException(
+                    ErrorCode.RESOURCE_NOT_FOUND
+            );
+        }
+    }
+
+    /**
+     * Restricts shipment editing to the registered lifecycle state.
+     */
+    private void validateShipmentCanBeUpdated(
+            Shipment shipment
+    ) {
+        if (shipment.getStatus()
+                != ShipmentStatus.REGISTERED) {
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_FAILED
+            );
+        }
+    }
+
+    /**
+     * Applies provided package changes.
+     */
+    private void updatePackageDetails(
+            Shipment shipment,
+            ShipmentUpdateDto dto
+    ) {
+        if (dto.type() != null) {
+            shipment.getPackageDetails().setType(dto.type());
+        }
+
+        if (dto.weight() != null) {
+            shipment.getPackageDetails().setWeight(dto.weight());
+        }
+
+        if (dto.length() != null) {
+            shipment.getPackageDetails().setLength(dto.length());
+        }
+
+        if (dto.width() != null) {
+            shipment.getPackageDetails().setWidth(dto.width());
+        }
+
+        if (dto.height() != null) {
+            shipment.getPackageDetails().setHeight(dto.height());
+        }
+    }
+
+    /**
+     * Applies provided guest-receiver changes.
+     */
+    private void updateReceiverDetails(
+            Shipment shipment,
+            ShipmentUpdateDto dto
+    ) {
+        if (dto.receiverName() != null
+                && !dto.receiverName().isBlank()) {
+            shipment.setReceiverName(
+                    dto.receiverName().trim()
+            );
+        }
+
+        if (dto.receiverPhone() != null
+                && !dto.receiverPhone().isBlank()) {
+            shipment.setReceiverPhone(
+                    dto.receiverPhone().trim()
+            );
+        }
+
+        if (dto.receiverEmail() != null) {
+            shipment.setReceiverEmail(
+                    dto.receiverEmail().trim()
+            );
+        }
+    }
+
+    /**
+     * Applies provided payment changes.
+     */
+    private void updateFinancialDetails(
+            Shipment shipment,
+            ShipmentUpdateDto dto
+    ) {
+        if (dto.paidBy() != null) {
+            shipment.getFinancials().setPaidBy(
+                    dto.paidBy()
+            );
+        }
+
+        if (dto.isPaid() != null) {
+            shipment.getFinancials().setPaid(
+                    dto.isPaid()
+            );
+        }
+    }
+
+    /**
+     * Updates the delivery office or address when provided.
+     */
+    private void updateDeliveryDestination(
+            Shipment shipment,
+            ShipmentUpdateDto dto
+    ) {
+        boolean hasOffice = dto.deliveryOfficeId() != null;
+        boolean hasAddress = dto.deliveryAddress() != null;
+
+        if (hasOffice && hasAddress) {
+            throw new BusinessException(
+                    ErrorCode.SHIPMENT_DESTINATION_EXCLUSIVE
+            );
+        }
+
+        if (hasOffice) {
+            Office office = officeRepository.findById(
+                            dto.deliveryOfficeId()
+                    )
+                    .orElseThrow(() ->
+                            new BusinessException(
+                                    ErrorCode.OFFICE_NOT_FOUND
+                            )
+                    );
+
+            shipment.setDeliveryOffice(office);
+            shipment.setDeliveryAddressSnapshot(null);
+
+            return;
+        }
+
+        if (hasAddress) {
+            AddressDetails address =
+                    buildAddressDetails(dto.deliveryAddress());
+
+            shipment.setDeliveryAddressSnapshot(address);
+            shipment.setDeliveryOffice(null);
+        }
+    }
+
+    /**
+     * Converts existing shipment state into the pricing input model.
+     */
+    private ShipmentCreationDto convertToCreationDtoForPricing(
+            Shipment shipment,
+            Set<Long> newServiceIds
+    ) {
+        AddressDetailsDto deliveryAddress = null;
+
+        if (shipment.getDeliveryAddressSnapshot() != null) {
+            AddressDetails address =
+                    shipment.getDeliveryAddressSnapshot();
+
+            deliveryAddress = new AddressDetailsDto(
+                    address.getCity().getId(),
+                    address.getStreet(),
+                    address.getDistrict(),
+                    address.getBuilding(),
+                    address.getEntrance(),
+                    address.getFloor(),
+                    address.getApartment(),
+                    address.getLatitude(),
+                    address.getLongitude()
+            );
+        }
+
+        Set<Long> selectedServiceIds =
+                newServiceIds != null
+                        ? newServiceIds
+                        : shipment.getAddons()
+                        .stream()
+                        .map(addon ->
+                                addon.getServiceCatalog().getId()
+                        )
+                        .collect(Collectors.toSet());
+
+        return ShipmentCreationDto.builder()
+                .senderId(shipment.getSender().getId())
+                .receiverId(
+                        shipment.getReceiver() != null
+                                ? shipment.getReceiver().getId()
+                                : null
+                )
+                .type(shipment.getPackageDetails().getType())
+                .weight(shipment.getPackageDetails().getWeight())
+                .length(shipment.getPackageDetails().getLength())
+                .width(shipment.getPackageDetails().getWidth())
+                .height(shipment.getPackageDetails().getHeight())
+                .paidBy(shipment.getFinancials().getPaidBy())
+                .originOfficeId(
+                        shipment.getOriginOffice() != null
+                                ? shipment.getOriginOffice().getId()
+                                : null
+                )
+                .deliveryOfficeId(
+                        shipment.getDeliveryOffice() != null
+                                ? shipment.getDeliveryOffice().getId()
+                                : null
+                )
+                .deliveryAddress(deliveryAddress)
+                .selectedServiceIds(selectedServiceIds)
+                .build();
+    }
+
+    /**
+     * Applies role-specific restrictions for delivery transitions.
+     */
+    private void applyDeliveryRoleRules(
+            Shipment shipment,
+            ShipmentStatus newStatus,
+            CustomUserDetails userDetails
+    ) {
+        if (newStatus != ShipmentStatus.DELIVERED) {
+            return;
+        }
+
+        if (userDetails.getApplicationRole()
+                == ApplicationRole.COURIER) {
+            Employee employee = employeeRepository.findById(
+                            userDetails.getId()
+                    )
+                    .orElseThrow(() ->
+                            new BusinessException(
+                                    ErrorCode.EMPLOYEE_NOT_FOUND
+                            )
+                    );
+
+            if (!(employee instanceof Courier courier)) {
+                throw new BusinessException(
+                        ErrorCode.VALIDATION_FAILED
+                );
+            }
+
+            shipment.setDeliveredBy(courier);
+
+            return;
+        }
+
+        if (userDetails.getApplicationRole()
+                == ApplicationRole.CLERK
+                && shipment.getStatus()
+                == ShipmentStatus.AT_DELIVERY_OFFICE) {
+            return;
+        }
+
+        throw new BusinessException(
+                ErrorCode.VALIDATION_FAILED
+        );
+    }
+
+    /**
+     * Updates the current courier or office for a lifecycle transition.
+     */
+    private void updateCurrentLocation(
+            Shipment shipment,
+            ShipmentStatusUpdateDto request,
+            CustomUserDetails userDetails
+    ) {
+        if (request.newStatus()
+                == ShipmentStatus.OUT_FOR_DELIVERY) {
+            if (userDetails.getApplicationRole()
+                    != ApplicationRole.COURIER) {
+                throw new BusinessException(
+                        ErrorCode.VALIDATION_FAILED
+                );
+            }
+
+            Employee employee = employeeRepository.findById(
+                            userDetails.getId()
+                    )
+                    .orElseThrow(() ->
+                            new BusinessException(
+                                    ErrorCode.EMPLOYEE_NOT_FOUND
+                            )
+                    );
+
+            if (!(employee instanceof Courier courier)) {
+                throw new BusinessException(
+                        ErrorCode.VALIDATION_FAILED
+                );
+            }
+
+            shipment.setCurrentCourier(courier);
+            shipment.setCurrentOffice(null);
+        }
+
+        Office locationOffice = resolveOptionalOffice(
+                request.locationOfficeId()
+        );
+
+        if (locationOffice != null
+                && (request.newStatus()
+                == ShipmentStatus.AT_DELIVERY_OFFICE
+                || request.newStatus()
+                == ShipmentStatus.IN_TRANSIT)) {
+            shipment.setCurrentOffice(locationOffice);
+            shipment.setCurrentCourier(null);
+        }
+    }
+
+    /**
+     * Resolves an optional office reference.
+     */
+    private Office resolveOptionalOffice(Long officeId) {
+        if (officeId == null) {
+            return null;
+        }
+
+        return officeRepository.findById(officeId)
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.OFFICE_NOT_FOUND
+                        )
+                );
+    }
+
+    /**
+     * Enforces the shipment lifecycle graph.
+     */
+    private void validateStatusTransition(
+            ShipmentStatus currentStatus,
+            ShipmentStatus newStatus
+    ) {
+        boolean valid = switch (currentStatus) {
+            case REGISTERED ->
+                    newStatus == ShipmentStatus.IN_TRANSIT;
+
+            case IN_TRANSIT ->
+                    newStatus
+                            == ShipmentStatus.AT_DELIVERY_OFFICE
+                            || newStatus
+                            == ShipmentStatus.OUT_FOR_DELIVERY;
+
+            case AT_DELIVERY_OFFICE ->
+                    newStatus
+                            == ShipmentStatus.OUT_FOR_DELIVERY
+                            || newStatus
+                            == ShipmentStatus.DELIVERED;
+
+            case OUT_FOR_DELIVERY ->
+                    newStatus == ShipmentStatus.DELIVERED
+                            || newStatus
+                            == ShipmentStatus.AT_DELIVERY_OFFICE;
+
+            case DELIVERED -> false;
+        };
+
+        if (!valid) {
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_FAILED
+            );
+        }
+    }
+
+    /**
+     * Maps an address request into the embeddable persistence model.
+     */
+    private AddressDetails buildAddressDetails(
+            AddressDetailsDto dto
+    ) {
         City city = cityRepository.findById(dto.cityId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.CITY_NOT_FOUND));
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.CITY_NOT_FOUND
+                        )
+                );
 
         return AddressDetails.builder()
                 .city(city)
                 .street(dto.street().trim())
-                .district(dto.district() != null ? dto.district().trim() : null)
-                .building(dto.building() != null ? dto.building().trim() : null)
-                .entrance(dto.entrance() != null ? dto.entrance().trim() : null)
-                .floor(dto.floor() != null ? dto.floor().trim() : null)
-                .apartment(dto.apartment() != null ? dto.apartment().trim() : null)
+                .district(trimNullable(dto.district()))
+                .building(trimNullable(dto.building()))
+                .entrance(trimNullable(dto.entrance()))
+                .floor(trimNullable(dto.floor()))
+                .apartment(trimNullable(dto.apartment()))
                 .latitude(dto.latitude())
                 .longitude(dto.longitude())
                 .build();
     }
 
+    /**
+     * Verifies that a client is a shipment participant.
+     */
+    private void validateShipmentVisibility(
+            Shipment shipment,
+            UUID requestingUserId,
+            ApplicationRole role
+    ) {
+        if (role != ApplicationRole.CLIENT) {
+            return;
+        }
+
+        boolean sender = shipment.getSender()
+                .getId()
+                .equals(requestingUserId);
+
+        boolean receiver = shipment.getReceiver() != null
+                && shipment.getReceiver()
+                .getId()
+                .equals(requestingUserId);
+
+        if (!sender && !receiver) {
+            throw new BusinessException(
+                    ErrorCode.RESOURCE_NOT_FOUND
+            );
+        }
+    }
+
+    /**
+     * Loads a shipment or returns the non-enumerating not-found response.
+     */
+    private Shipment findShipmentOrThrow(UUID shipmentId) {
+        return shipmentRepository.findById(shipmentId)
+                .orElseThrow(() ->
+                        new BusinessException(
+                                ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                );
+    }
+
+    /**
+     * Generates the public tracking identifier.
+     */
+    private String generateTrackingNumber() {
+        return "TRK-"
+                + UUID.randomUUID()
+                .toString()
+                .substring(0, 8)
+                .toUpperCase();
+    }
+
+    /**
+     * Trims optional address and contact values.
+     */
+    private String trimNullable(String value) {
+        return value != null ? value.trim() : null;
+    }
+
+    /**
+     * Represents one mutually exclusive office or address selection.
+     */
+    private record LocationSelection(
+            Office office,
+            AddressDetails address
+    ) {
+    }
 }

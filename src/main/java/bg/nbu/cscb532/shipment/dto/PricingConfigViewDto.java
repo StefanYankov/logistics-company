@@ -1,14 +1,20 @@
 package bg.nbu.cscb532.shipment.dto;
 
 import lombok.Builder;
-import lombok.Value;
 
 import java.math.BigDecimal;
 
-@Value
+/**
+ * Represents the active shipment-pricing configuration.
+ *
+ * @param basePrice        the fixed base price applied to each shipment
+ * @param pricePerKg       the price applied per kilogram of shipment weight
+ * @param addressSurcharge the additional charge for delivery to an address
+ */
 @Builder
-public class PricingConfigViewDto {
-    BigDecimal basePrice;
-    BigDecimal pricePerKg;
-    BigDecimal addressSurcharge;
+public record PricingConfigViewDto(
+        BigDecimal basePrice,
+        BigDecimal pricePerKg,
+        BigDecimal addressSurcharge
+) {
 }

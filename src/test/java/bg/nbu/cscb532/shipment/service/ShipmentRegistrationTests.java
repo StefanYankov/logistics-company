@@ -18,10 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,363 +28,1035 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Shipment Service: Registration Logic Tests")
-public class  ShipmentRegistrationTests extends AbstractShipmentUnitTestBase {
+public class ShipmentRegistrationTests
+        extends AbstractShipmentUnitTestBase {
 
     @Test
-    @DisplayName("Happy Path: Should successfully register a shipment as a Client")
+    @DisplayName(
+            "Happy Path: Should successfully register a shipment as a Client"
+    )
     void shouldRegisterShipmentAsClient() {
+        // Arrange
         UUID senderId = UUID.randomUUID();
         UUID receiverId = UUID.randomUUID();
-        Long destOfficeId = 10L;
+        Long destinationOfficeId = 10L;
 
-        ShipmentCreationDto dto = baseCreationDtoBuilder(senderId, receiverId)
-                .deliveryOfficeId(destOfficeId)
+        ShipmentCreationDto dto = baseCreationDtoBuilder(
+                senderId,
+                receiverId
+        )
+                .deliveryOfficeId(destinationOfficeId)
                 .build();
 
-        Client sender = createMockClient(senderId, "Sender", "One");
+        Client sender = createMockClient(
+                senderId,
+                "Sender",
+                "One"
+        );
         sender.setApplicationRole(ApplicationRole.CLIENT);
-        Client receiver = createMockClient(receiverId, "Receiver", "Two");
-        City city = createMockCity(1L, "Sofia", "1000");
-        Office destOffice = createMockOffice(destOfficeId, city);
-        Office originOffice = createMockOffice(5L, city);
 
-        given(clientRepository.findById(senderId)).willReturn(Optional.of(sender));
-        given(clientRepository.findById(receiverId)).willReturn(Optional.of(receiver));
-        given(userRepository.findById(senderId)).willReturn(Optional.of(sender)); // Mock user repository
-        given(officeRepository.findById(destOfficeId)).willReturn(Optional.of(destOffice));
-        given(officeRepository.findById(5L)).willReturn(Optional.of(originOffice));
-        given(pricingService.calculatePrice(dto)).willReturn(BigDecimal.valueOf(15.00));
+        Client receiver = createMockClient(
+                receiverId,
+                "Receiver",
+                "Two"
+        );
 
-        Shipment savedShipment = createValidShipment();
-        savedShipment.setDeliveryOffice(destOffice);
-        savedShipment.setOriginOffice(originOffice);
+        City city = createMockCity(
+                1L,
+                "Sofia",
+                "1000"
+        );
 
-        given(shipmentRepository.save(any(Shipment.class))).willReturn(savedShipment);
+        Office destinationOffice = createMockOffice(
+                destinationOfficeId,
+                city
+        );
 
+        Office originOffice = createMockOffice(
+                5L,
+                city
+        );
+
+        PricingCalculation pricingCalculation =
+                new PricingCalculation(
+                        new BigDecimal("15.00"),
+                        Map.of()
+                );
+
+        given(clientRepository.findById(senderId))
+                .willReturn(Optional.of(sender));
+
+        given(clientRepository.findById(receiverId))
+                .willReturn(Optional.of(receiver));
+
+        given(userRepository.findById(senderId))
+                .willReturn(Optional.of(sender));
+
+        given(officeRepository.findById(destinationOfficeId))
+                .willReturn(Optional.of(destinationOffice));
+
+        given(officeRepository.findById(5L))
+                .willReturn(Optional.of(originOffice));
+
+        given(pricingService.calculate(dto))
+                .willReturn(pricingCalculation);
+
+        Shipment savedShipment = createSavedShipment(
+                destinationOffice,
+                originOffice,
+                null,
+                pricingCalculation.totalPrice()
+        );
+
+        given(shipmentRepository.save(any(Shipment.class)))
+                .willReturn(savedShipment);
+
+        // Act
         shipmentService.registerShipment(dto, senderId);
 
-        verify(shipmentRepository).save(shipmentCaptor.capture());
-        assertThat(shipmentCaptor.getValue().getRegisteredBy()).isNull();
+        // Assert
+        verify(shipmentRepository).save(
+                shipmentCaptor.capture()
+        );
+
+        Shipment capturedShipment = shipmentCaptor.getValue();
+
+        assertThat(capturedShipment.getRegisteredBy())
+                .isNull();
+
+        assertThat(
+                capturedShipment
+                        .getFinancials()
+                        .getTotalPrice()
+        ).isEqualByComparingTo("15.00");
     }
 
     @Test
-    @DisplayName("Happy Path: Should successfully register a shipment destined for an Office (Registered Receiver)")
+    @DisplayName(
+            "Happy Path: Should successfully register a shipment destined for an Office"
+    )
     void shouldRegisterShipmentToOffice() {
+        // Arrange
         UUID senderId = UUID.randomUUID();
         UUID receiverId = UUID.randomUUID();
         UUID employeeId = UUID.randomUUID();
-        Long originOfficeId = 5L;
-        Long destOfficeId = 10L;
 
-        ShipmentCreationDto dto = baseCreationDtoBuilder(senderId, receiverId)
-                .deliveryOfficeId(destOfficeId)
+        Long originOfficeId = 5L;
+        Long destinationOfficeId = 10L;
+
+        ShipmentCreationDto dto = baseCreationDtoBuilder(
+                senderId,
+                receiverId
+        )
+                .deliveryOfficeId(destinationOfficeId)
                 .build();
 
-        Client sender = createMockClient(senderId, "Sender", "One");
-        Client receiver = createMockClient(receiverId, "Receiver", "Two");
-        Courier employee = createMockCourier(employeeId, "Emp", "Three");
-        City city = createMockCity(1L, "Sofia", "1000");
-        Office destOffice = createMockOffice(destOfficeId, city);
-        Office originOffice = createMockOffice(originOfficeId, city);
+        Client sender = createMockClient(
+                senderId,
+                "Sender",
+                "One"
+        );
 
-        given(clientRepository.findById(senderId)).willReturn(Optional.of(sender));
-        given(clientRepository.findById(receiverId)).willReturn(Optional.of(receiver));
-        given(userRepository.findById(employeeId)).willReturn(Optional.of(employee));
-        given(officeRepository.findById(destOfficeId)).willReturn(Optional.of(destOffice));
-        given(officeRepository.findById(originOfficeId)).willReturn(Optional.of(originOffice));
-        given(pricingService.calculatePrice(dto)).willReturn(BigDecimal.valueOf(15.00));
+        Client receiver = createMockClient(
+                receiverId,
+                "Receiver",
+                "Two"
+        );
 
-        Shipment savedShipment = createValidShipment();
-        savedShipment.setDeliveryOffice(destOffice);
-        savedShipment.setOriginOffice(originOffice);
+        Courier employee = createMockCourier(
+                employeeId,
+                "Emp",
+                "Three"
+        );
 
-        given(shipmentRepository.save(any(Shipment.class))).willReturn(savedShipment);
+        City city = createMockCity(
+                1L,
+                "Sofia",
+                "1000"
+        );
 
-        StaffShipmentViewDto result = shipmentService.registerShipment(dto, employeeId);
+        Office destinationOffice = createMockOffice(
+                destinationOfficeId,
+                city
+        );
 
+        Office originOffice = createMockOffice(
+                originOfficeId,
+                city
+        );
+
+        PricingCalculation pricingCalculation =
+                new PricingCalculation(
+                        new BigDecimal("15.00"),
+                        Map.of()
+                );
+
+        given(clientRepository.findById(senderId))
+                .willReturn(Optional.of(sender));
+
+        given(clientRepository.findById(receiverId))
+                .willReturn(Optional.of(receiver));
+
+        given(userRepository.findById(employeeId))
+                .willReturn(Optional.of(employee));
+
+        given(officeRepository.findById(destinationOfficeId))
+                .willReturn(Optional.of(destinationOffice));
+
+        given(officeRepository.findById(originOfficeId))
+                .willReturn(Optional.of(originOffice));
+
+        given(pricingService.calculate(dto))
+                .willReturn(pricingCalculation);
+
+        Shipment savedShipment = createSavedShipment(
+                destinationOffice,
+                originOffice,
+                null,
+                pricingCalculation.totalPrice()
+        );
+
+        given(shipmentRepository.save(any(Shipment.class)))
+                .willReturn(savedShipment);
+
+        // Act
+        StaffShipmentViewDto result =
+                shipmentService.registerShipment(
+                        dto,
+                        employeeId
+                );
+
+        // Assert
         assertThat(result).isNotNull();
-        assertThat(result.trackingNumber()).isEqualTo("TRK-TEST");
-        assertThat(result.deliveryOfficeName()).contains("Sofia", "Office Street 1");
-        assertThat(result.deliveryAddressString()).isNull();
 
-        verify(shipmentRepository).save(shipmentCaptor.capture());
+        assertThat(result.trackingNumber())
+                .isEqualTo("TRK-TEST");
+
+        assertThat(result.deliveryOfficeName())
+                .contains(
+                        "Sofia",
+                        "Office Street 1"
+                );
+
+        assertThat(result.deliveryAddressString())
+                .isNull();
+
+        verify(shipmentRepository).save(
+                shipmentCaptor.capture()
+        );
+
         Shipment capturedShipment = shipmentCaptor.getValue();
-        assertThat(capturedShipment.getTrackingNumber()).startsWith("TRK-");
-        assertThat(capturedShipment.getStatus()).isEqualTo(ShipmentStatus.REGISTERED);
 
-        verify(historyRepository).save(historyCaptor.capture());
-        assertThat(historyCaptor.getValue().getStatus()).isEqualTo(ShipmentStatus.REGISTERED);
+        assertThat(capturedShipment.getTrackingNumber())
+                .startsWith("TRK-");
+
+        assertThat(capturedShipment.getStatus())
+                .isEqualTo(ShipmentStatus.REGISTERED);
+
+        assertThat(capturedShipment.getRegisteredBy())
+                .isNull();
+
+        assertThat(
+                capturedShipment
+                        .getFinancials()
+                        .getTotalPrice()
+        ).isEqualByComparingTo("15.00");
+
+        verify(historyRepository).save(
+                historyCaptor.capture()
+        );
+
+        assertThat(historyCaptor.getValue().getStatus())
+                .isEqualTo(ShipmentStatus.REGISTERED);
     }
 
     @Test
-    @DisplayName("Happy Path: Should auto-match guest receiver by phone number if client exists")
+    @DisplayName(
+            "Happy Path: Should auto-match guest receiver by phone number"
+    )
     void shouldAutoMatchReceiverByPhoneNumber() {
+        // Arrange
         UUID senderId = UUID.randomUUID();
         UUID employeeId = UUID.randomUUID();
-        Long destOfficeId = 10L;
+        UUID matchedReceiverId = UUID.randomUUID();
+
+        Long destinationOfficeId = 10L;
         String matchingPhone = "0888123456";
 
-        ShipmentCreationDto dto = ShipmentCreationDto.builder()
-                .senderId(senderId)
-                .receiverName("Guest Mom")
-                .receiverPhone(matchingPhone)
-                .type(ShipmentType.PARCEL)
-                .weight(BigDecimal.valueOf(2.5))
-                .paidBy(PaidBy.RECEIVER)
-                .originOfficeId(5L)
-                .deliveryOfficeId(destOfficeId)
-                .build();
+        ShipmentCreationDto dto =
+                ShipmentCreationDto.builder()
+                        .senderId(senderId)
+                        .receiverName("Guest Mom")
+                        .receiverPhone(matchingPhone)
+                        .type(ShipmentType.PARCEL)
+                        .weight(new BigDecimal("2.50"))
+                        .paidBy(PaidBy.RECEIVER)
+                        .originOfficeId(5L)
+                        .deliveryOfficeId(destinationOfficeId)
+                        .build();
 
-        Client sender = createMockClient(senderId, "Sender", "One");
-        UUID matchedReceiverId = UUID.randomUUID();
-        Client matchedReceiver = createMockClient(matchedReceiverId, "Real", "Mom");
-        Courier employee = createMockCourier(employeeId, "Emp", "Three");
-        Office destOffice = createMockOffice(destOfficeId, createMockCity(1L, "Sofia", "1000"));
-        Office originOffice = createMockOffice(5L, createMockCity(1L, "Sofia", "1000"));
+        Client sender = createMockClient(
+                senderId,
+                "Sender",
+                "One"
+        );
 
-        given(clientRepository.findById(senderId)).willReturn(Optional.of(sender));
-        given(userRepository.findById(employeeId)).willReturn(Optional.of(employee));
-        given(officeRepository.findById(destOfficeId)).willReturn(Optional.of(destOffice));
-        given(officeRepository.findById(5L)).willReturn(Optional.of(originOffice));
-        given(pricingService.calculatePrice(dto)).willReturn(BigDecimal.valueOf(15.00));
-        given(clientRepository.findByPhoneNumber(matchingPhone)).willReturn(Optional.of(matchedReceiver));
+        Client matchedReceiver = createMockClient(
+                matchedReceiverId,
+                "Real",
+                "Mom"
+        );
 
-        Shipment savedShipment = createValidShipment();
+        Courier employee = createMockCourier(
+                employeeId,
+                "Emp",
+                "Three"
+        );
+
+        City city = createMockCity(
+                1L,
+                "Sofia",
+                "1000"
+        );
+
+        Office destinationOffice = createMockOffice(
+                destinationOfficeId,
+                city
+        );
+
+        Office originOffice = createMockOffice(
+                5L,
+                city
+        );
+
+        PricingCalculation pricingCalculation =
+                new PricingCalculation(
+                        new BigDecimal("15.00"),
+                        Map.of()
+                );
+
+        given(clientRepository.findById(senderId))
+                .willReturn(Optional.of(sender));
+
+        given(clientRepository.findByPhoneNumber(matchingPhone))
+                .willReturn(Optional.of(matchedReceiver));
+
+        given(userRepository.findById(employeeId))
+                .willReturn(Optional.of(employee));
+
+        given(officeRepository.findById(destinationOfficeId))
+                .willReturn(Optional.of(destinationOffice));
+
+        given(officeRepository.findById(5L))
+                .willReturn(Optional.of(originOffice));
+
+        given(pricingService.calculate(dto))
+                .willReturn(pricingCalculation);
+
+        Shipment savedShipment = createSavedShipment(
+                destinationOffice,
+                originOffice,
+                null,
+                pricingCalculation.totalPrice()
+        );
         savedShipment.setReceiver(matchedReceiver);
-        savedShipment.setDeliveryOffice(destOffice);
 
-        given(shipmentRepository.save(any(Shipment.class))).willReturn(savedShipment);
+        given(shipmentRepository.save(any(Shipment.class)))
+                .willReturn(savedShipment);
 
+        // Act
         shipmentService.registerShipment(dto, employeeId);
 
-        verify(shipmentRepository).save(shipmentCaptor.capture());
-        assertThat(shipmentCaptor.getValue().getReceiver().getId()).isEqualTo(matchedReceiverId);
+        // Assert
+        verify(shipmentRepository).save(
+                shipmentCaptor.capture()
+        );
+
+        Shipment capturedShipment = shipmentCaptor.getValue();
+
+        assertThat(capturedShipment.getReceiver())
+                .isNotNull();
+
+        assertThat(capturedShipment.getReceiver().getId())
+                .isEqualTo(matchedReceiverId);
+
+        assertThat(capturedShipment.getReceiverName())
+                .isNull();
+
+        assertThat(capturedShipment.getReceiverPhone())
+                .isNull();
     }
 
     @Test
-    @DisplayName("Happy Path: Should successfully register a shipment for a Guest Receiver from an Address")
+    @DisplayName(
+            "Happy Path: Should register a guest receiver shipment from an address"
+    )
     void shouldRegisterShipmentGuestReceiverFromAddress() {
+        // Arrange
         UUID senderId = UUID.randomUUID();
         UUID employeeId = UUID.randomUUID();
-        Long destOfficeId = 10L;
+
+        Long destinationOfficeId = 10L;
         Long cityId = 20L;
 
-        AddressDetailsDto originAddressDto = new AddressDetailsDto(cityId, "Origin St", "Dist", "1", "A", "1", "1", 0.0, 0.0);
+        AddressDetailsDto originAddressDto =
+                new AddressDetailsDto(
+                        cityId,
+                        "Origin St",
+                        "Dist",
+                        "1",
+                        "A",
+                        "1",
+                        "1",
+                        0.0,
+                        0.0
+                );
 
-        ShipmentCreationDto dto = ShipmentCreationDto.builder()
-                .senderId(senderId)
-                .receiverName("Guest Mom")
-                .receiverPhone("0888123456")
-                .type(ShipmentType.PARCEL)
-                .weight(BigDecimal.valueOf(2.5))
-                .paidBy(PaidBy.RECEIVER)
-                .originAddress(originAddressDto)
-                .deliveryOfficeId(destOfficeId)
-                .build();
+        ShipmentCreationDto dto =
+                ShipmentCreationDto.builder()
+                        .senderId(senderId)
+                        .receiverName("Guest Mom")
+                        .receiverPhone("0888123456")
+                        .type(ShipmentType.PARCEL)
+                        .weight(new BigDecimal("2.50"))
+                        .paidBy(PaidBy.RECEIVER)
+                        .originAddress(originAddressDto)
+                        .deliveryOfficeId(destinationOfficeId)
+                        .build();
 
-        Client sender = createMockClient(senderId, "Sender", "One");
-        Courier employee = createMockCourier(employeeId, "Emp", "Three");
-        City city = createMockCity(cityId, "Sofia", "1000");
-        Office destOffice = createMockOffice(destOfficeId, city);
+        Client sender = createMockClient(
+                senderId,
+                "Sender",
+                "One"
+        );
 
-        given(clientRepository.findById(senderId)).willReturn(Optional.of(sender));
-        given(userRepository.findById(employeeId)).willReturn(Optional.of(employee));
-        given(officeRepository.findById(destOfficeId)).willReturn(Optional.of(destOffice));
-        given(cityRepository.findById(cityId)).willReturn(Optional.of(city));
-        given(pricingService.calculatePrice(dto)).willReturn(BigDecimal.valueOf(15.00));
-        given(clientRepository.findByPhoneNumber("0888123456")).willReturn(Optional.empty());
+        Courier employee = createMockCourier(
+                employeeId,
+                "Emp",
+                "Three"
+        );
 
-        Shipment savedShipment = createValidShipment();
+        City city = createMockCity(
+                cityId,
+                "Sofia",
+                "1000"
+        );
+
+        Office destinationOffice = createMockOffice(
+                destinationOfficeId,
+                city
+        );
+
+        PricingCalculation pricingCalculation =
+                new PricingCalculation(
+                        new BigDecimal("15.00"),
+                        Map.of()
+                );
+
+        given(clientRepository.findById(senderId))
+                .willReturn(Optional.of(sender));
+
+        given(clientRepository.findByPhoneNumber("0888123456"))
+                .willReturn(Optional.empty());
+
+        given(userRepository.findById(employeeId))
+                .willReturn(Optional.of(employee));
+
+        given(cityRepository.findById(cityId))
+                .willReturn(Optional.of(city));
+
+        given(officeRepository.findById(destinationOfficeId))
+                .willReturn(Optional.of(destinationOffice));
+
+        given(pricingService.calculate(dto))
+                .willReturn(pricingCalculation);
+
+        AddressDetails originAddressSnapshot =
+                AddressDetails.builder()
+                        .city(city)
+                        .street("Origin St")
+                        .build();
+
+        Shipment savedShipment = createSavedShipment(
+                destinationOffice,
+                null,
+                null,
+                pricingCalculation.totalPrice()
+        );
         savedShipment.setReceiver(null);
         savedShipment.setReceiverName("Guest Mom");
         savedShipment.setReceiverPhone("0888123456");
-        savedShipment.setDeliveryOffice(destOffice);
+        savedShipment.setOriginAddressSnapshot(
+                originAddressSnapshot
+        );
 
-        AddressDetails originAddressSnapshot = new AddressDetails();
-        originAddressSnapshot.setCity(city);
-        originAddressSnapshot.setStreet("Origin St");
-        savedShipment.setOriginAddressSnapshot(originAddressSnapshot);
+        given(shipmentRepository.save(any(Shipment.class)))
+                .willReturn(savedShipment);
 
-        given(shipmentRepository.save(any(Shipment.class))).willReturn(savedShipment);
+        // Act
+        StaffShipmentViewDto result =
+                shipmentService.registerShipment(
+                        dto,
+                        employeeId
+                );
 
-        StaffShipmentViewDto result = shipmentService.registerShipment(dto, employeeId);
-
+        // Assert
         assertThat(result).isNotNull();
-        assertThat(result.receiverName()).isEqualTo("Guest Mom");
-        verify(shipmentRepository).save(shipmentCaptor.capture());
-        assertThat(shipmentCaptor.getValue().getOriginAddressSnapshot().getStreet()).isEqualTo("Origin St");
+
+        assertThat(result.receiverName())
+                .isEqualTo("Guest Mom");
+
+        verify(shipmentRepository).save(
+                shipmentCaptor.capture()
+        );
+
+        Shipment capturedShipment = shipmentCaptor.getValue();
+
+        assertThat(
+                capturedShipment
+                        .getOriginAddressSnapshot()
+                        .getStreet()
+        ).isEqualTo("Origin St");
+
+        assertThat(capturedShipment.getOriginOffice())
+                .isNull();
+
+        assertThat(capturedShipment.getReceiver())
+                .isNull();
+
+        assertThat(capturedShipment.getReceiverName())
+                .isEqualTo("Guest Mom");
+
+        assertThat(capturedShipment.getReceiverPhone())
+                .isEqualTo("0888123456");
     }
 
     @Test
-    @DisplayName("Happy Path: Should successfully register a shipment destined for a specific Address")
+    @DisplayName(
+            "Happy Path: Should register a shipment destined for an address"
+    )
     void shouldRegisterShipmentToAddress() {
+        // Arrange
         UUID senderId = UUID.randomUUID();
         UUID receiverId = UUID.randomUUID();
         UUID employeeId = UUID.randomUUID();
+
         Long cityId = 20L;
         Long originOfficeId = 5L;
 
-        AddressDetailsDto addressDto = new AddressDetailsDto(cityId, "Home St", "Dist", "1", "A", "1", "1", 0.0, 0.0);
+        AddressDetailsDto deliveryAddressDto =
+                new AddressDetailsDto(
+                        cityId,
+                        "Home St",
+                        "Dist",
+                        "1",
+                        "A",
+                        "1",
+                        "1",
+                        0.0,
+                        0.0
+                );
 
-        ShipmentCreationDto dto = baseCreationDtoBuilder(senderId, receiverId)
-                .deliveryAddress(addressDto)
+        ShipmentCreationDto dto = baseCreationDtoBuilder(
+                senderId,
+                receiverId
+        )
+                .deliveryAddress(deliveryAddressDto)
                 .build();
 
-        Client sender = createMockClient(senderId, "Sender", "One");
-        Client receiver = createMockClient(receiverId, "Receiver", "Two");
-        Courier employee = createMockCourier(employeeId, "Emp", "Three");
-        City city = createMockCity(cityId, "Plovdiv", "4000");
-        Office originOffice = createMockOffice(originOfficeId, city);
+        Client sender = createMockClient(
+                senderId,
+                "Sender",
+                "One"
+        );
 
-        given(clientRepository.findById(senderId)).willReturn(Optional.of(sender));
-        given(clientRepository.findById(receiverId)).willReturn(Optional.of(receiver));
-        given(userRepository.findById(employeeId)).willReturn(Optional.of(employee));
-        given(cityRepository.findById(cityId)).willReturn(Optional.of(city));
-        given(officeRepository.findById(originOfficeId)).willReturn(Optional.of(originOffice));
-        given(pricingService.calculatePrice(dto)).willReturn(BigDecimal.valueOf(20.00));
+        Client receiver = createMockClient(
+                receiverId,
+                "Receiver",
+                "Two"
+        );
 
-        AddressDetails snapshot = new AddressDetails();
-        snapshot.setCity(city);
-        snapshot.setStreet("Home St");
+        Courier employee = createMockCourier(
+                employeeId,
+                "Emp",
+                "Three"
+        );
 
-        Shipment savedShipment = createValidShipment();
-        savedShipment.setOriginOffice(originOffice);
-        savedShipment.setDeliveryAddressSnapshot(snapshot);
+        City city = createMockCity(
+                cityId,
+                "Plovdiv",
+                "4000"
+        );
 
-        given(shipmentRepository.save(any(Shipment.class))).willReturn(savedShipment);
+        Office originOffice = createMockOffice(
+                originOfficeId,
+                city
+        );
 
+        PricingCalculation pricingCalculation =
+                new PricingCalculation(
+                        new BigDecimal("20.00"),
+                        Map.of()
+                );
+
+        given(clientRepository.findById(senderId))
+                .willReturn(Optional.of(sender));
+
+        given(clientRepository.findById(receiverId))
+                .willReturn(Optional.of(receiver));
+
+        given(userRepository.findById(employeeId))
+                .willReturn(Optional.of(employee));
+
+        given(officeRepository.findById(originOfficeId))
+                .willReturn(Optional.of(originOffice));
+
+        given(cityRepository.findById(cityId))
+                .willReturn(Optional.of(city));
+
+        given(pricingService.calculate(dto))
+                .willReturn(pricingCalculation);
+
+        AddressDetails deliveryAddressSnapshot =
+                AddressDetails.builder()
+                        .city(city)
+                        .street("Home St")
+                        .build();
+
+        Shipment savedShipment = createSavedShipment(
+                null,
+                originOffice,
+                deliveryAddressSnapshot,
+                pricingCalculation.totalPrice()
+        );
+
+        given(shipmentRepository.save(any(Shipment.class)))
+                .willReturn(savedShipment);
+
+        // Act
         shipmentService.registerShipment(dto, employeeId);
 
-        verify(shipmentRepository).save(shipmentCaptor.capture());
-        assertThat(shipmentCaptor.getValue().getDeliveryAddressSnapshot().getStreet()).isEqualTo("Home St");
+        // Assert
+        verify(shipmentRepository).save(
+                shipmentCaptor.capture()
+        );
+
+        Shipment capturedShipment = shipmentCaptor.getValue();
+
+        assertThat(capturedShipment.getDeliveryOffice())
+                .isNull();
+
+        assertThat(
+                capturedShipment
+                        .getDeliveryAddressSnapshot()
+                        .getStreet()
+        ).isEqualTo("Home St");
+
+        assertThat(
+                capturedShipment
+                        .getFinancials()
+                        .getTotalPrice()
+        ).isEqualByComparingTo("20.00");
     }
 
     @Test
-    @DisplayName("Happy Path: Should correctly process and save shipment addons")
+    @DisplayName(
+            "Happy Path: Should persist exact calculated shipment add-on costs"
+    )
     void shouldProcessShipmentAddons() {
+        // Arrange
         UUID senderId = UUID.randomUUID();
         UUID receiverId = UUID.randomUUID();
         UUID employeeId = UUID.randomUUID();
-        Long destOfficeId = 10L;
 
-        ShipmentCreationDto dto = baseCreationDtoBuilder(senderId, receiverId)
-                .deliveryOfficeId(destOfficeId)
-                .selectedServiceIds(Set.of(1L, 2L))
+        Long destinationOfficeId = 10L;
+
+        ShipmentCreationDto dto = baseCreationDtoBuilder(
+                senderId,
+                receiverId
+        )
+                .deliveryOfficeId(destinationOfficeId)
+                .selectedServiceIds(Set.of(1L, 5L))
                 .build();
 
-        Client sender = createMockClient(senderId, "Sender", "One");
-        Client receiver = createMockClient(receiverId, "Receiver", "Two");
-        Courier employee = createMockCourier(employeeId, "Emp", "Three");
-        City city = createMockCity(1L, "Sofia", "1000");
-        Office destOffice = createMockOffice(destOfficeId, city);
-        Office originOffice = createMockOffice(5L, city);
+        Client sender = createMockClient(
+                senderId,
+                "Sender",
+                "One"
+        );
 
-        given(clientRepository.findById(senderId)).willReturn(Optional.of(sender));
-        given(clientRepository.findById(receiverId)).willReturn(Optional.of(receiver));
-        given(userRepository.findById(employeeId)).willReturn(Optional.of(employee));
-        given(officeRepository.findById(destOfficeId)).willReturn(Optional.of(destOffice));
-        given(officeRepository.findById(5L)).willReturn(Optional.of(originOffice));
-        given(pricingService.calculatePrice(dto)).willReturn(BigDecimal.valueOf(25.00));
+        Client receiver = createMockClient(
+                receiverId,
+                "Receiver",
+                "Two"
+        );
 
-        ServiceCatalog fragileService = new ServiceCatalog();
-        fragileService.setId(1L);
-        fragileService.setName("Fragile");
-        fragileService.setPricingType(PricingType.FIXED_AMOUNT);
-        fragileService.setPricingValue(BigDecimal.valueOf(5.00));
+        Courier employee = createMockCourier(
+                employeeId,
+                "Emp",
+                "Three"
+        );
 
-        ServiceCatalog smsService = new ServiceCatalog();
-        smsService.setId(2L);
-        smsService.setName("SMS");
-        smsService.setPricingType(PricingType.FIXED_AMOUNT);
-        smsService.setPricingValue(BigDecimal.valueOf(0.50));
+        City city = createMockCity(
+                1L,
+                "Sofia",
+                "1000"
+        );
 
-        given(serviceCatalogRepository.findAllById(dto.selectedServiceIds()))
-                .willReturn(List.of(fragileService, smsService));
+        Office destinationOffice = createMockOffice(
+                destinationOfficeId,
+                city
+        );
 
-        Shipment savedShipment = createValidShipment();
-        given(shipmentRepository.save(any(Shipment.class))).willReturn(savedShipment);
+        Office originOffice = createMockOffice(
+                5L,
+                city
+        );
 
+        ServiceCatalog fragileService =
+                createService(
+                        1L,
+                        "Fragile",
+                        PricingType.FIXED_AMOUNT,
+                        "5.00"
+                );
+
+        ServiceCatalog oversizeService =
+                createService(
+                        5L,
+                        "Heavy Duty Oversize",
+                        PricingType.PERCENTAGE_OF_BASE,
+                        "0.25"
+                );
+
+        PricingCalculation pricingCalculation =
+                new PricingCalculation(
+                        new BigDecimal("14.00"),
+                        Map.of(
+                                1L,
+                                new BigDecimal("5.00"),
+                                5L,
+                                new BigDecimal("1.25")
+                        )
+                );
+
+        given(clientRepository.findById(senderId))
+                .willReturn(Optional.of(sender));
+
+        given(clientRepository.findById(receiverId))
+                .willReturn(Optional.of(receiver));
+
+        given(userRepository.findById(employeeId))
+                .willReturn(Optional.of(employee));
+
+        given(officeRepository.findById(destinationOfficeId))
+                .willReturn(Optional.of(destinationOffice));
+
+        given(officeRepository.findById(5L))
+                .willReturn(Optional.of(originOffice));
+
+        given(pricingService.calculate(dto))
+                .willReturn(pricingCalculation);
+
+        given(serviceCatalogRepository.findAllById(
+                dto.selectedServiceIds()
+        )).willReturn(
+                List.of(
+                        oversizeService,
+                        fragileService
+                )
+        );
+
+        Shipment savedShipment = createSavedShipment(
+                destinationOffice,
+                originOffice,
+                null,
+                pricingCalculation.totalPrice()
+        );
+        savedShipment.setAddons(new HashSet<>());
+
+        given(shipmentRepository.save(any(Shipment.class)))
+                .willReturn(savedShipment);
+
+        // Act
         shipmentService.registerShipment(dto, employeeId);
 
-        verify(shipmentAddonRepository, times(2)).save(addonCaptor.capture());
-        assertThat(addonCaptor.getAllValues()).extracting(addon -> addon.getServiceCatalog().getName())
-                .containsExactlyInAnyOrder("Fragile", "SMS");
+        // Assert
+        verify(shipmentRepository).save(
+                shipmentCaptor.capture()
+        );
+
+        assertThat(
+                shipmentCaptor.getValue()
+                        .getFinancials()
+                        .getTotalPrice()
+        ).isEqualByComparingTo("14.00");
+
+        verify(shipmentAddonRepository, times(2))
+                .save(addonCaptor.capture());
+
+        List<ShipmentAddon> savedAddons =
+                addonCaptor.getAllValues();
+
+        assertThat(savedAddons)
+                .extracting(
+                        addon ->
+                                addon.getServiceCatalog().getName()
+                )
+                .containsExactlyInAnyOrder(
+                        "Fragile",
+                        "Heavy Duty Oversize"
+                );
+
+        assertThat(savedAddons)
+                .filteredOn(
+                        addon ->
+                                addon.getServiceCatalog()
+                                        .getId()
+                                        .equals(1L)
+                )
+                .singleElement()
+                .extracting(ShipmentAddon::getAppliedCost)
+                .isEqualTo(new BigDecimal("5.00"));
+
+        assertThat(savedAddons)
+                .filteredOn(
+                        addon ->
+                                addon.getServiceCatalog()
+                                        .getId()
+                                        .equals(5L)
+                )
+                .singleElement()
+                .extracting(ShipmentAddon::getAppliedCost)
+                .isEqualTo(new BigDecimal("1.25"));
+
+        BigDecimal persistedAddonTotal = savedAddons.stream()
+                .map(ShipmentAddon::getAppliedCost)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        assertThat(persistedAddonTotal)
+                .isEqualByComparingTo("6.25");
     }
 
     @Test
-    @DisplayName("Error Case: Should throw RESOURCE_NOT_FOUND if an invalid service ID is provided")
+    @DisplayName(
+            "Error Case: Should propagate RESOURCE_NOT_FOUND when pricing rejects a selected service"
+    )
     void shouldThrowIfInvalidServiceIdProvided() {
+        // Arrange
         UUID senderId = UUID.randomUUID();
         UUID receiverId = UUID.randomUUID();
         UUID employeeId = UUID.randomUUID();
-        Long destOfficeId = 10L;
 
-        ShipmentCreationDto dto = baseCreationDtoBuilder(senderId, receiverId)
-                .deliveryOfficeId(destOfficeId)
+        Long destinationOfficeId = 10L;
+
+        ShipmentCreationDto dto = baseCreationDtoBuilder(
+                senderId,
+                receiverId
+        )
+                .deliveryOfficeId(destinationOfficeId)
                 .selectedServiceIds(Set.of(1L, 999L))
                 .build();
 
-        Client sender = createMockClient(senderId, "Sender", "One");
-        Client receiver = createMockClient(receiverId, "Receiver", "Two");
-        Courier employee = createMockCourier(employeeId, "Emp", "Three");
-        City city = createMockCity(1L, "Sofia", "1000");
-        Office destOffice = createMockOffice(destOfficeId, city);
-        Office originOffice = createMockOffice(5L, city);
+        Client sender = createMockClient(
+                senderId,
+                "Sender",
+                "One"
+        );
 
-        given(clientRepository.findById(senderId)).willReturn(Optional.of(sender));
-        given(clientRepository.findById(receiverId)).willReturn(Optional.of(receiver));
-        given(userRepository.findById(employeeId)).willReturn(Optional.of(employee));
-        given(officeRepository.findById(destOfficeId)).willReturn(Optional.of(destOffice));
-        given(officeRepository.findById(5L)).willReturn(Optional.of(originOffice));
-        given(pricingService.calculatePrice(dto)).willReturn(BigDecimal.valueOf(25.00));
+        Client receiver = createMockClient(
+                receiverId,
+                "Receiver",
+                "Two"
+        );
 
-        ServiceCatalog fragileService = new ServiceCatalog();
-        fragileService.setId(1L);
+        Courier employee = createMockCourier(
+                employeeId,
+                "Emp",
+                "Three"
+        );
 
-        given(serviceCatalogRepository.findAllById(dto.selectedServiceIds())).willReturn(List.of(fragileService));
+        City city = createMockCity(
+                1L,
+                "Sofia",
+                "1000"
+        );
 
-        assertThatThrownBy(() -> shipmentService.registerShipment(dto, employeeId))
+        Office destinationOffice = createMockOffice(
+                destinationOfficeId,
+                city
+        );
+
+        Office originOffice = createMockOffice(
+                5L,
+                city
+        );
+
+        given(clientRepository.findById(senderId))
+                .willReturn(Optional.of(sender));
+
+        given(clientRepository.findById(receiverId))
+                .willReturn(Optional.of(receiver));
+
+        given(userRepository.findById(employeeId))
+                .willReturn(Optional.of(employee));
+
+        given(officeRepository.findById(destinationOfficeId))
+                .willReturn(Optional.of(destinationOffice));
+
+        given(officeRepository.findById(5L))
+                .willReturn(Optional.of(originOffice));
+
+        given(pricingService.calculate(dto))
+                .willThrow(
+                        new BusinessException(
+                                ErrorCode.RESOURCE_NOT_FOUND
+                        )
+                );
+
+        // Act and Assert
+        assertThatThrownBy(() ->
+                shipmentService.registerShipment(
+                        dto,
+                        employeeId
+                )
+        )
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
 
-        verifyNoInteractions(shipmentAddonRepository);
+        verifyNoInteractions(
+                shipmentRepository,
+                shipmentAddonRepository,
+                historyRepository
+        );
     }
 
     @Test
-    @DisplayName("Error Case: Should throw SHIPMENT_RECEIVER_EXCLUSIVE if both receiver ID and guest details provided")
+    @DisplayName(
+            "Error Case: Should reject simultaneous receiver ID and guest details"
+    )
     void shouldThrowIfBothReceiverTypesProvided() {
+        // Arrange
         UUID senderId = UUID.randomUUID();
         UUID receiverId = UUID.randomUUID();
 
-        ShipmentCreationDto dto = ShipmentCreationDto.builder()
-                .senderId(senderId)
-                .receiverId(receiverId)
-                .receiverName("Guest Name")
-                .receiverPhone("0888123456")
-                .type(ShipmentType.PARCEL)
-                .weight(BigDecimal.valueOf(2.5))
-                .build();
+        ShipmentCreationDto dto =
+                ShipmentCreationDto.builder()
+                        .senderId(senderId)
+                        .receiverId(receiverId)
+                        .receiverName("Guest Name")
+                        .receiverPhone("0888123456")
+                        .type(ShipmentType.PARCEL)
+                        .weight(new BigDecimal("2.50"))
+                        .build();
 
-        given(clientRepository.findById(senderId)).willReturn(Optional.of(new Client()));
+        given(clientRepository.findById(senderId))
+                .willReturn(Optional.of(new Client()));
 
-        assertThatThrownBy(() -> shipmentService.registerShipment(dto, UUID.randomUUID()))
+        // Act and Assert
+        assertThatThrownBy(() ->
+                shipmentService.registerShipment(
+                        dto,
+                        UUID.randomUUID()
+                )
+        )
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.SHIPMENT_RECEIVER_EXCLUSIVE);
+                .isEqualTo(
+                        ErrorCode.SHIPMENT_RECEIVER_EXCLUSIVE
+                );
+
+        verifyNoInteractions(
+                pricingService,
+                shipmentRepository,
+                shipmentAddonRepository,
+                historyRepository
+        );
     }
 
     @Test
-    @DisplayName("Error Case: Should throw 404 RESOURCE_NOT_FOUND if sender does not exist")
+    @DisplayName(
+            "Error Case: Should throw RESOURCE_NOT_FOUND when sender does not exist"
+    )
     void shouldThrowIfSenderNotFound() {
+        // Arrange
         UUID senderId = UUID.randomUUID();
-        ShipmentCreationDto dto = baseCreationDtoBuilder(senderId, UUID.randomUUID()).build();
 
-        given(clientRepository.findById(senderId)).willReturn(Optional.empty());
+        ShipmentCreationDto dto = baseCreationDtoBuilder(
+                senderId,
+                UUID.randomUUID()
+        ).build();
 
-        assertThatThrownBy(() -> shipmentService.registerShipment(dto, UUID.randomUUID()))
+        given(clientRepository.findById(senderId))
+                .willReturn(Optional.empty());
+
+        // Act and Assert
+        assertThatThrownBy(() ->
+                shipmentService.registerShipment(
+                        dto,
+                        UUID.randomUUID()
+                )
+        )
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
+
+        verifyNoInteractions(
+                pricingService,
+                shipmentRepository,
+                shipmentAddonRepository,
+                historyRepository
+        );
+    }
+
+    private Shipment createSavedShipment(
+            Office deliveryOffice,
+            Office originOffice,
+            AddressDetails deliveryAddress,
+            BigDecimal totalPrice
+    ) {
+        Shipment shipment = createValidShipment();
+
+        shipment.setDeliveryOffice(deliveryOffice);
+        shipment.setOriginOffice(originOffice);
+        shipment.setDeliveryAddressSnapshot(deliveryAddress);
+        shipment.setAddons(new HashSet<>());
+
+        PackageDetails packageDetails =
+                PackageDetails.builder()
+                        .type(ShipmentType.PARCEL)
+                        .weight(new BigDecimal("2.50"))
+                        .build();
+
+        ShipmentFinancials financials =
+                ShipmentFinancials.builder()
+                        .totalPrice(totalPrice)
+                        .paidBy(PaidBy.SENDER)
+                        .isPaid(false)
+                        .build();
+
+        shipment.setPackageDetails(packageDetails);
+        shipment.setFinancials(financials);
+
+        return shipment;
+    }
+
+    private ServiceCatalog createService(
+            Long id,
+            String name,
+            PricingType pricingType,
+            String pricingValue
+    ) {
+        ServiceCatalog service = new ServiceCatalog();
+
+        service.setId(id);
+        service.setName(name);
+        service.setPricingType(pricingType);
+        service.setPricingValue(
+                new BigDecimal(pricingValue)
+        );
+
+        return service;
     }
 }

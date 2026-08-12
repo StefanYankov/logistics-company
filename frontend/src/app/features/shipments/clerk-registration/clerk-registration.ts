@@ -121,7 +121,7 @@ export class ClerkRegistration implements OnInit {
         if (service.pricingType === 'FIXED_AMOUNT') {
           total += pricingValue;
         } else if (service.pricingType === 'PERCENTAGE_OF_BASE') {
-          total += total * pricingValue;
+          total += (config.basePrice ?? 0) * pricingValue;
         }
       }
     });

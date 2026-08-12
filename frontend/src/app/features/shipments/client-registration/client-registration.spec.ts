@@ -24,10 +24,6 @@ describe('ClientRegistration', () => {
   let mockPricingApi: any;
   let mockAuthService: any;
 
-  const createMockBlobResponse = (data: any): Blob => {
-    return new Blob([JSON.stringify(data)], { type: 'application/json' });
-  };
-
   beforeEach(async () => {
     mockClientApi = { getMyProfile: vi.fn(), updateMyProfile: vi.fn() };
     mockOfficeApi = { getAllOffices: vi.fn() };
@@ -63,16 +59,11 @@ describe('ClientRegistration', () => {
     mockPricingApi.getActivePricingConfig.mockReturnValue(of({ basePrice: 5, pricePerKg: 1, addressSurcharge: 3 }));
   };
 
-  it('should initialize profile and unpack backend blobs into signals', async () => {
+  it('should initialize profile and load lookup data into signals', async () => {
     setupDefaultMockResponses();
 
-    // 1. Trigger initial change detection pass (kicks off ngOnInit)
     fixture.detectChanges();
-
-    // 2. Allow a macroscopic frame tick for the async Blob.text() promises to resolve
     await fixture.whenStable();
-
-    // 3. Inform the Zoneless engine to run change detection on the newly set Signals
     fixture.detectChanges();
 
     expect(component).toBeTruthy();
@@ -86,11 +77,9 @@ describe('ClientRegistration', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    // Default configuration mode check (OFFICE)
     expect(component.registerForm.get('originOfficeId')?.validator).toBeTruthy();
     expect(component.registerForm.get('originCityId')?.validator).toBeNull();
 
-    // Swap configuration target to raw address mapping
     component.registerForm.patchValue({ originType: 'ADDRESS' });
     fixture.detectChanges();
 
@@ -111,17 +100,83 @@ describe('ClientRegistration', () => {
     expect(nameCtrl?.valid).toBe(false);
     expect(phoneCtrl?.valid).toBe(false);
 
-    // Apply broken numerical character profile sequence values
     phoneCtrl?.setValue('bad-phone-format');
     fixture.detectChanges();
     expect(phoneCtrl?.valid).toBe(false);
 
-    // Provide target standardized validation data metrics
     nameCtrl?.setValue('Jane Doe');
     phoneCtrl?.setValue('+359888123456');
     fixture.detectChanges();
 
     expect(nameCtrl?.valid).toBe(true);
     expect(phoneCtrl?.valid).toBe(true);
+  });
+
+  it('should calculate percentage add-ons from the configured base price', () => {
+    // Arrange
+    component.pricingConfig.set({
+      basePrice: 5,
+      pricePerKg: 1,
+      addressSurcharge: 3
+    });
+    component.availableServices.set([
+      {
+        id: 1,
+        name: 'Fragile',
+        pricingType: 'FIXED_AMOUNT',
+        pricingValue: 3
+      },
+      {
+        id: 5,
+        name: 'Heavy Duty Oversize',
+        pricingType: 'PERCENTAGE_OF_BASE',
+        pricingValue: 0.25
+      }
+    ]);
+    component.weight.set(2);
+    component.destinationType.set('OFFICE');
+    component.selectedServiceIds.set(new Set([1, 5]));
+
+    // Act
+    const result = component.estimatedPrice();
+
+    // Assert
+    expect(result).toBe(11.25);
+  });
+
+  it('should calculate the same price regardless of add-on selection order', () => {
+    // Arrange
+    component.pricingConfig.set({
+      basePrice: 5,
+      pricePerKg: 1,
+      addressSurcharge: 3
+    });
+    component.availableServices.set([
+      {
+        id: 1,
+        name: 'Fragile',
+        pricingType: 'FIXED_AMOUNT',
+        pricingValue: 3
+      },
+      {
+        id: 5,
+        name: 'Heavy Duty Oversize',
+        pricingType: 'PERCENTAGE_OF_BASE',
+        pricingValue: 0.25
+      }
+    ]);
+    component.weight.set(2);
+    component.destinationType.set('ADDRESS');
+
+    // Act
+    component.selectedServiceIds.set(new Set([1, 5]));
+    const firstResult = component.estimatedPrice();
+
+    component.selectedServiceIds.set(new Set([5, 1]));
+    const secondResult = component.estimatedPrice();
+
+    // Assert
+    expect(firstResult).toBe(14.25);
+    expect(secondResult).toBe(firstResult);
   });
 });
