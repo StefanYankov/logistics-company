@@ -1,9 +1,7 @@
-HELP.md
-.gradle
+# Gradle
+.gradle/
 build/
 !gradle/wrapper/gradle-wrapper.jar
-!**/src/main/**/build/
-!**/src/test/**/build/
 
 ### Environment / Secrets ###
 .env
@@ -30,6 +28,8 @@ bin/
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
+HELP.md
+
 
 ### NetBeans ###
 /nbproject/private/
@@ -41,7 +41,22 @@ out/
 ### VS Code ###
 .vscode/
 
-# --- Angular (In your 'frontend' folder) ---
+# Application logs
+logs/
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Frontend dependencies and build output
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
+
+# Angular cache
 frontend/.angular/
+
+# Temporary files
+*.tmp
+*.swp
