@@ -1,0 +1,16 @@
+.git
+.github
+.gradle
+.idea
+.vscode
+build
+out
+logs
+../../../Downloads/docker-stack/frontend
+.env
+*.iml
+*.log
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db

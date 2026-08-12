@@ -1,29 +1,49 @@
 services:
   postgres:
-    image: 'postgres:17-alpine'
+    image: postgres:17-alpine
     container_name: logistics-company-db
-    restart: always
     environment:
-      # We use Docker Compose variable substitution to read directly from your .env file!
-      # Ensure you have a .env file in the same directory as this compose.yaml
-      - POSTGRES_DB=${DB_NAME}
-      - POSTGRES_USER=${DB_USER}
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
-    ports:
-      -  "5432:5432"
+      POSTGRES_DB: ${DB_NAME:-logistics_company}
+      POSTGRES_USER: ${DB_USER:-logistics_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-logistics_password}
     volumes:
-      # Maps the named volume to the internal PostgreSQL data directory.
-      # This ensures database data persists even if the container is destroyed/recreated.
-      - logistics-company_db_data:/var/lib/postgresql/data
-    networks:
-      # Attaches the container to a custom bridge network, allowing other services 
-      # (like an Angular frontend or another backend) to communicate with it securely by name.
-      - logistics-company_net
+      - logistics-company-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: logistics-company-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-logistics_company}
+      DB_NAME: ${DB_NAME:-logistics_company}
+      DB_USER: ${DB_USER:-logistics_user}
+      DB_PASSWORD: ${DB_PASSWORD:-logistics_password}
+      FRONTEND_URL: http://localhost:4200
+      CORS_ALLOWED_ORIGINS: http://localhost:4200
+      JWT_SECRET: ${JWT_SECRET:-VGhpcy1pcy1hLWRldmVsb3BtZW50LW9ubHktSldULXNpZ25pbmcta2V5LTIwMjY=}
+      JWT_EXPIRATION_MILLISECONDS: ${JWT_EXPIRATION_MILLISECONDS:-86400000}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: logistics-company-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
 
 volumes:
-  # Declares a named volume managed by Docker, storing data permanently on the host machine.
-  logistics-company_db_data:
-
-networks:
-  # Declares a custom bridge network for the application stack.
-  logistics-company_net:
+  logistics-company-db-data:
