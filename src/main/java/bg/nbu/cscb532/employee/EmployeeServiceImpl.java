@@ -15,7 +15,6 @@ import bg.nbu.cscb532.user.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -23,8 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -43,8 +40,6 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final PasswordEncoder passwordEncoder;
     private final VerificationTokenRepository verificationTokenRepository;
     private final EmailService emailService;
-    private final OfficeClerkRepository officeClerkRepository;
-    private final CourierRepository courierRepository;
 
     @Override
     @Transactional
@@ -67,11 +62,9 @@ public class EmployeeServiceImpl implements EmployeeService {
             throw new BusinessException(ErrorCode.INVALID_EMPLOYEE_ROLE);
         }
 
-        // TODO: (Refactor) This generation logic should be moved to a dedicated, configurable EmployeeNumberGenerator service.
-        // The service would use a database sequence for the numeric part and a configurable prefix (e.g., from application.yaml)
-        // to ensure uniqueness and flexibility. For now, a UUID-based approach is a safe, temporary solution.
+        // UUID-based employee numbers avoid coordination with a separate sequence.
         String employeeNumber = "E-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        
+
         // Common Fields Setup
         boolean isEmailVerified = true;
         newEmployee.setUsername(dto.username().trim());
@@ -121,19 +114,10 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Transactional(readOnly = true)
     public Page<EmployeeViewDto> getAll(Pageable pageable) {
         log.debug("Fetching all employees with pagination");
-        
-        Page<OfficeClerk> clerks = officeClerkRepository.findAll(pageable);
-        Page<Courier> couriers = courierRepository.findAll(pageable);
+        Objects.requireNonNull(pageable, Constants.DeveloperErrors.PAGEABLE_NULL);
 
-        List<Employee> allEmployees = new ArrayList<>();
-        allEmployees.addAll(clerks.getContent());
-        allEmployees.addAll(couriers.getContent());
-
-        List<EmployeeViewDto> dtoList = allEmployees.stream()
-                .map(this::mapToViewDto)
-                .toList();
-
-        return new PageImpl<>(dtoList, pageable, clerks.getTotalElements() + couriers.getTotalElements());
+        return employeeRepository.findAll(pageable)
+                .map(this::mapToViewDto);
     }
 
     @Override
@@ -245,7 +229,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         return clerk;
     }
 
-    // future-proof if we expand courier
+    // future-proof if courier is expanded
     private Courier createCourier(@SuppressWarnings("unused") EmployeeCreationDto dto) {
         return new Courier();
     }

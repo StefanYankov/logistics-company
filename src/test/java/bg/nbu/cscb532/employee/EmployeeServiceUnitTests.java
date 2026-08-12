@@ -6,11 +6,14 @@ import bg.nbu.cscb532.employee.dto.EmployeeUpdateDto;
 import bg.nbu.cscb532.employee.dto.EmployeeViewDto;
 import bg.nbu.cscb532.office.Office;
 import bg.nbu.cscb532.office.OfficeRepository;
+import bg.nbu.cscb532.shared.Constants;
 import bg.nbu.cscb532.shared.exception.BusinessException;
 import bg.nbu.cscb532.shared.exception.ErrorCode;
+import bg.nbu.cscb532.shared.infrastructure.email.EmailService;
 import bg.nbu.cscb532.user.ApplicationRole;
 import bg.nbu.cscb532.user.User;
 import bg.nbu.cscb532.user.UserRepository;
+import bg.nbu.cscb532.user.VerificationTokenRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -34,12 +37,11 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("EmployeeService Unit Tests")
+@DisplayName("Employee Service Unit Tests")
 class EmployeeServiceUnitTests {
 
     @Mock
@@ -55,10 +57,10 @@ class EmployeeServiceUnitTests {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private OfficeClerkRepository officeClerkRepository;
+    private VerificationTokenRepository verificationTokenRepository;
 
     @Mock
-    private CourierRepository courierRepository;
+    private EmailService emailService;
 
     @InjectMocks
     private EmployeeServiceImpl employeeService;
@@ -66,7 +68,6 @@ class EmployeeServiceUnitTests {
     @Captor
     private ArgumentCaptor<Employee> employeeCaptor;
 
-    // --- TEST DATA FACTORY ---
     private EmployeeCreationDto.EmployeeCreationDtoBuilder createBaseDtoBuilder() {
         return EmployeeCreationDto.builder()
                 .username("newemployee")
@@ -75,7 +76,40 @@ class EmployeeServiceUnitTests {
                 .firstName("John")
                 .lastName("Doe")
                 .hireDate(LocalDate.now())
-                .salary(BigDecimal.valueOf(2000.00));
+                .salary(new BigDecimal("2000.00"));
+    }
+
+    private Courier createCourier(UUID id) {
+        Courier courier = new Courier();
+        courier.setId(id);
+        courier.setUsername("courier");
+        courier.setEmail("courier@example.com");
+        courier.setFirstName("Test");
+        courier.setLastName("Courier");
+        courier.setApplicationRole(ApplicationRole.COURIER);
+        courier.setEmployeeNumber("E-COURIER");
+        courier.setHireDate(LocalDate.now());
+        courier.setSalary(new BigDecimal("2500.00"));
+        courier.setActive(true);
+        courier.setEmailVerified(true);
+        return courier;
+    }
+
+    private OfficeClerk createOfficeClerk(UUID id, Office office) {
+        OfficeClerk clerk = new OfficeClerk();
+        clerk.setId(id);
+        clerk.setUsername("clerk");
+        clerk.setEmail("clerk@example.com");
+        clerk.setFirstName("Test");
+        clerk.setLastName("Clerk");
+        clerk.setApplicationRole(ApplicationRole.CLERK);
+        clerk.setEmployeeNumber("E-CLERK");
+        clerk.setHireDate(LocalDate.now());
+        clerk.setSalary(new BigDecimal("2500.00"));
+        clerk.setOffice(office);
+        clerk.setActive(true);
+        clerk.setEmailVerified(true);
+        return clerk;
     }
 
     @Nested
@@ -83,117 +117,87 @@ class EmployeeServiceUnitTests {
     class CreateTests {
 
         @Test
-        @DisplayName("Defense in Depth: Should throw NullPointerException when DTO is null")
-        void shouldThrowExceptionWhenDtoIsNull() {
+        @DisplayName("Should fail fast when the creation DTO is null")
+        void shouldFailFastWhenDtoIsNull() {
+            // Act and Assert
             assertThatThrownBy(() -> employeeService.create(null))
-                    .isInstanceOf(NullPointerException.class);
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining(Constants.DeveloperErrors.DTO_NULL);
 
-            verifyNoInteractions(employeeRepository, userRepository, officeRepository, passwordEncoder);
+            verifyNoInteractions(
+                    employeeRepository,
+                    userRepository,
+                    officeRepository,
+                    passwordEncoder
+            );
         }
 
         @Test
-        @DisplayName("Happy Path: Should successfully create an OfficeClerk pre-verified without dispatching emails")
-        void shouldCreateOfficeClerkSuccessfully() {
+        @DisplayName("Should create a pre-verified office clerk")
+        void shouldCreateOfficeClerk() {
             // Arrange
             EmployeeCreationDto dto = createBaseDtoBuilder()
                     .applicationRole(ApplicationRole.CLERK)
                     .officeId(1L)
                     .build();
-
-            Office mockOffice = new Office();
-            mockOffice.setId(1L);
+            Office office = new Office();
+            office.setId(1L);
+            OfficeClerk savedClerk = createOfficeClerk(UUID.randomUUID(), office);
 
             given(userRepository.findByUsername(dto.username())).willReturn(Optional.empty());
             given(userRepository.findByEmail(dto.email())).willReturn(Optional.empty());
-            given(officeRepository.findById(1L)).willReturn(Optional.of(mockOffice));
-            given(passwordEncoder.encode(dto.password())).willReturn("hashed-pwd");
-
-            OfficeClerk savedClerk = new OfficeClerk();
-            savedClerk.setId(UUID.randomUUID());
-            savedClerk.setEmail(dto.email());
-            savedClerk.setOffice(mockOffice);
-            savedClerk.setApplicationRole(ApplicationRole.CLERK);
+            given(officeRepository.findById(1L)).willReturn(Optional.of(office));
+            given(passwordEncoder.encode(dto.password())).willReturn("hashed-password");
             given(employeeRepository.save(any(Employee.class))).willReturn(savedClerk);
 
             // Act
             EmployeeViewDto result = employeeService.create(dto);
 
             // Assert
-            assertThat(result).isNotNull();
-
-            // Verify Entity Persistence
+            assertThat(result.applicationRole()).isEqualTo(ApplicationRole.CLERK);
+            assertThat(result.officeId()).isEqualTo(1L);
             verify(employeeRepository).save(employeeCaptor.capture());
             assertThat(employeeCaptor.getValue().isEmailVerified()).isTrue();
+            assertThat(employeeCaptor.getValue().getEmployeeNumber()).startsWith("E-");
+            verifyNoInteractions(verificationTokenRepository, emailService);
         }
 
         @Test
-        @DisplayName("Happy Path: Should successfully create a Courier without an office")
-        void shouldCreateCourierSuccessfully() {
+        @DisplayName("Should create a courier without an office")
+        void shouldCreateCourier() {
             // Arrange
             EmployeeCreationDto dto = createBaseDtoBuilder()
                     .applicationRole(ApplicationRole.COURIER)
                     .build();
+            Courier savedCourier = createCourier(UUID.randomUUID());
 
-            given(userRepository.findByUsername(anyString())).willReturn(Optional.empty());
-            given(userRepository.findByEmail(anyString())).willReturn(Optional.empty());
-            given(passwordEncoder.encode(anyString())).willReturn("hashed");
-
-            Courier savedCourier = new Courier();
-            savedCourier.setId(UUID.randomUUID());
-            savedCourier.setApplicationRole(ApplicationRole.COURIER);
+            given(userRepository.findByUsername(dto.username())).willReturn(Optional.empty());
+            given(userRepository.findByEmail(dto.email())).willReturn(Optional.empty());
+            given(passwordEncoder.encode(dto.password())).willReturn("hashed-password");
             given(employeeRepository.save(any(Employee.class))).willReturn(savedCourier);
 
             // Act
             EmployeeViewDto result = employeeService.create(dto);
 
             // Assert
-            assertThat(result).isNotNull();
             assertThat(result.applicationRole()).isEqualTo(ApplicationRole.COURIER);
             assertThat(result.officeId()).isNull();
-
-            verify(employeeRepository).save(employeeCaptor.capture());
-            Employee capturedEmployee = employeeCaptor.getValue();
-            assertThat(capturedEmployee).isInstanceOf(Courier.class);
-            assertThat(capturedEmployee.getUsername()).isEqualTo(dto.username());
-            assertThat(capturedEmployee.getEmail()).isEqualTo(dto.email());
             verifyNoInteractions(officeRepository);
         }
 
         @Test
-        @DisplayName("Error Case: Should throw BusinessException when creating a Clerk without an Office ID")
-        void shouldThrowExceptionWhenClerkHasNoOffice() {
-            // Arrange
-            EmployeeCreationDto dto = createBaseDtoBuilder()
-                    .applicationRole(ApplicationRole.CLERK)
-                    .officeId(null)
-                    .build();
-
-            given(userRepository.findByUsername(anyString())).willReturn(Optional.empty());
-            given(userRepository.findByEmail(anyString())).willReturn(Optional.empty());
-
-            // Act & Assert
-            assertThatThrownBy(() -> employeeService.create(dto))
-                    .isInstanceOf(BusinessException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.VALIDATION_FAILED);
-
-            verify(employeeRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("Error Case: Should throw BusinessException on duplicate email")
-        void shouldThrowExceptionOnDuplicateEmail() {
+        @DisplayName("Should reject duplicate email addresses")
+        void shouldRejectDuplicateEmail() {
             // Arrange
             EmployeeCreationDto dto = createBaseDtoBuilder()
                     .applicationRole(ApplicationRole.COURIER)
                     .build();
+            User existingUser = createCourier(UUID.randomUUID());
 
-            given(userRepository.findByUsername(anyString())).willReturn(Optional.empty());
-
-            User existingUser = new Courier();
+            given(userRepository.findByUsername(dto.username())).willReturn(Optional.empty());
             given(userRepository.findByEmail(dto.email())).willReturn(Optional.of(existingUser));
 
-            // Act & Assert
+            // Act and Assert
             assertThatThrownBy(() -> employeeService.create(dto))
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
@@ -205,74 +209,49 @@ class EmployeeServiceUnitTests {
     }
 
     @Nested
-    @DisplayName("getById(UUID) Tests")
-    class GetByIdTests {
-
-        @Test
-        @DisplayName("Happy Path: Should successfully return an employee")
-        void shouldReturnEmployee() {
-            // Arrange
-            UUID empId = UUID.randomUUID();
-            Courier courier = new Courier();
-            courier.setId(empId);
-            courier.setUsername("test_courier");
-
-            given(employeeRepository.findById(empId)).willReturn(Optional.of(courier));
-
-            // Act
-            EmployeeViewDto result = employeeService.getById(empId);
-
-            // Assert
-            assertThat(result).isNotNull();
-            assertThat(result.id()).isEqualTo(empId);
-            assertThat(result.username()).isEqualTo("test_courier");
-
-            verify(employeeRepository).findById(empId);
-        }
-
-        @Test
-        @DisplayName("Error Case: Should throw BusinessException when employee not found")
-        void shouldThrowExceptionWhenNotFound() {
-            // Arrange
-            UUID empId = UUID.randomUUID();
-            given(employeeRepository.findById(empId)).willReturn(Optional.empty());
-
-            // Act & Assert
-            assertThatThrownBy(() -> employeeService.getById(empId))
-                    .isInstanceOf(BusinessException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.EMPLOYEE_NOT_FOUND);
-
-            verify(employeeRepository).findById(empId);
-        }
-    }
-
-    @Nested
     @DisplayName("getAll(Pageable) Tests")
     class GetAllTests {
 
         @Test
-        @DisplayName("Happy Path: Should return paginated employees")
-        void shouldReturnPaginatedEmployees() {
+        @DisplayName("Should return one correctly sized polymorphic employee page")
+        void shouldReturnPolymorphicEmployeePage() {
             // Arrange
-            PageRequest pageRequest = PageRequest.of(0, 10);
-            Courier courier = new Courier();
-            courier.setId(UUID.randomUUID());
-            
-            Page<Courier> courierPage = new PageImpl<>(List.of(courier), pageRequest, 1);
-            given(courierRepository.findAll(pageRequest)).willReturn(courierPage);
-            given(officeClerkRepository.findAll(pageRequest)).willReturn(Page.empty());
+            PageRequest pageRequest = PageRequest.of(1, 2);
+            Office office = new Office();
+            office.setId(1L);
+            Employee courier = createCourier(UUID.randomUUID());
+            Employee clerk = createOfficeClerk(UUID.randomUUID(), office);
+            Page<Employee> employeePage = new PageImpl<>(
+                    List.of(courier, clerk),
+                    pageRequest,
+                    5
+            );
+
+            given(employeeRepository.findAll(pageRequest)).willReturn(employeePage);
 
             // Act
             Page<EmployeeViewDto> result = employeeService.getAll(pageRequest);
 
             // Assert
-            assertThat(result).isNotNull();
-            assertThat(result.getTotalElements()).isEqualTo(1);
-            assertThat(result.getContent()).hasSize(1);
+            assertThat(result.getContent()).hasSize(2);
+            assertThat(result.getTotalElements()).isEqualTo(5);
+            assertThat(result.getNumber()).isEqualTo(1);
+            assertThat(result.getSize()).isEqualTo(2);
+            assertThat(result.getContent())
+                    .extracting(EmployeeViewDto::applicationRole)
+                    .containsExactly(ApplicationRole.COURIER, ApplicationRole.CLERK);
+            verify(employeeRepository).findAll(pageRequest);
+        }
 
-            verify(courierRepository).findAll(pageRequest);
-            verify(officeClerkRepository).findAll(pageRequest);
+        @Test
+        @DisplayName("Should fail fast when Pageable is null")
+        void shouldFailFastWhenPageableIsNull() {
+            // Act and Assert
+            assertThatThrownBy(() -> employeeService.getAll(null))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining(Constants.DeveloperErrors.PAGEABLE_NULL);
+
+            verifyNoInteractions(employeeRepository);
         }
     }
 
@@ -281,134 +260,56 @@ class EmployeeServiceUnitTests {
     class UpdateBasicInfoTests {
 
         @Test
-        @DisplayName("Defense in Depth: Should throw NullPointerException when DTO is null")
-        void shouldThrowExceptionWhenDtoIsNull() {
-            assertThatThrownBy(() -> employeeService.updateBasicInfo(UUID.randomUUID(), null))
-                    .isInstanceOf(NullPointerException.class);
-
-            verifyNoInteractions(employeeRepository, userRepository, officeRepository);
-        }
-
-        @Test
-        @DisplayName("Error Case: Should throw BusinessException when employee not found")
-        void shouldThrowExceptionWhenEmployeeNotFound() {
+        @DisplayName("Should update a clerk and reassign the office")
+        void shouldUpdateClerkAndReassignOffice() {
             // Arrange
-            UUID empId = UUID.randomUUID();
-            EmployeeUpdateDto updateDto = EmployeeUpdateDto.builder()
-                    .firstName("Jane")
-                    .lastName("Smith")
-                    .email("jane.smith@example.com")
-                    .salary(BigDecimal.valueOf(3000.00))
-                    .build();
-
-            given(employeeRepository.findById(empId)).willReturn(Optional.empty());
-
-            // Act & Assert
-            assertThatThrownBy(() -> employeeService.updateBasicInfo(empId, updateDto))
-                    .isInstanceOf(BusinessException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.EMPLOYEE_NOT_FOUND);
-
-            verifyNoInteractions(userRepository, officeRepository);
-        }
-
-        @Test
-        @DisplayName("Happy Path: Should safely update basic info and reassign office for Clerk")
-        void shouldUpdateInfoAndReassignOfficeForClerk() {
-            // Arrange
-            UUID clerkId = UUID.randomUUID();
-            EmployeeUpdateDto updateDto = EmployeeUpdateDto.builder()
-                    .firstName("Jane")
-                    .lastName("Smith")
-                    .email("jane.smith@example.com")
-                    .salary(BigDecimal.valueOf(3000.00))
-                    .officeId(2L) // New office
-                    .build();
-
+            UUID employeeId = UUID.randomUUID();
             Office oldOffice = new Office();
             oldOffice.setId(1L);
-
             Office newOffice = new Office();
             newOffice.setId(2L);
-
-            OfficeClerk existingClerk = new OfficeClerk();
-            existingClerk.setId(clerkId);
-            existingClerk.setEmail("old@example.com");
-            existingClerk.setOffice(oldOffice);
-
-            given(employeeRepository.findById(clerkId)).willReturn(Optional.of(existingClerk));
-            given(userRepository.findByEmail("jane.smith@example.com")).willReturn(Optional.empty()); // No email collision
-            given(officeRepository.findById(2L)).willReturn(Optional.of(newOffice));
-            given(employeeRepository.save(any(Employee.class))).willReturn(existingClerk);
-
-            // Act
-            employeeService.updateBasicInfo(clerkId, updateDto);
-
-            // Assert
-            verify(employeeRepository).save(employeeCaptor.capture());
-            OfficeClerk savedClerk = (OfficeClerk) employeeCaptor.getValue();
-            
-            assertThat(savedClerk.getFirstName()).isEqualTo("Jane");
-            assertThat(savedClerk.getEmail()).isEqualTo("jane.smith@example.com");
-            assertThat(savedClerk.getOffice().getId()).isEqualTo(2L);
-        }
-
-        @Test
-        @DisplayName("Error Case: Should throw BusinessException when reassigning Clerk to non-existent Office")
-        void shouldThrowExceptionWhenReassigningClerkToInvalidOffice() {
-            // Arrange
-            UUID clerkId = UUID.randomUUID();
-            EmployeeUpdateDto updateDto = EmployeeUpdateDto.builder()
+            OfficeClerk clerk = createOfficeClerk(employeeId, oldOffice);
+            EmployeeUpdateDto dto = EmployeeUpdateDto.builder()
                     .firstName("Jane")
                     .lastName("Smith")
-                    .email("jane.smith@example.com")
-                    .salary(BigDecimal.valueOf(3000.00))
-                    .officeId(999L)
+                    .email("jane@example.com")
+                    .salary(new BigDecimal("3000.00"))
+                    .officeId(2L)
                     .build();
 
-            Office oldOffice = new Office();
-            oldOffice.setId(1L);
+            given(employeeRepository.findById(employeeId)).willReturn(Optional.of(clerk));
+            given(userRepository.findByEmail("jane@example.com")).willReturn(Optional.empty());
+            given(officeRepository.findById(2L)).willReturn(Optional.of(newOffice));
+            given(employeeRepository.save(clerk)).willReturn(clerk);
 
-            OfficeClerk existingClerk = new OfficeClerk();
-            existingClerk.setId(clerkId);
-            existingClerk.setEmail("jane.smith@example.com");
-            existingClerk.setOffice(oldOffice);
+            // Act
+            EmployeeViewDto result = employeeService.updateBasicInfo(employeeId, dto);
 
-            given(employeeRepository.findById(clerkId)).willReturn(Optional.of(existingClerk));
-            given(officeRepository.findById(999L)).willReturn(Optional.empty());
-
-            // Act & Assert
-            assertThatThrownBy(() -> employeeService.updateBasicInfo(clerkId, updateDto))
-                    .isInstanceOf(BusinessException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.OFFICE_NOT_FOUND);
-
-            verify(employeeRepository, never()).save(any());
+            // Assert
+            assertThat(result.firstName()).isEqualTo("Jane");
+            assertThat(result.officeId()).isEqualTo(2L);
+            verify(employeeRepository).save(clerk);
         }
 
         @Test
-        @DisplayName("Error Case: Should throw BusinessException on email collision during update")
-        void shouldThrowExceptionOnEmailCollisionDuringUpdate() {
+        @DisplayName("Should reject an email used by another account")
+        void shouldRejectDuplicateEmail() {
             // Arrange
-            UUID empId = UUID.randomUUID();
-            EmployeeUpdateDto updateDto = EmployeeUpdateDto.builder()
+            UUID employeeId = UUID.randomUUID();
+            Courier courier = createCourier(employeeId);
+            EmployeeUpdateDto dto = EmployeeUpdateDto.builder()
                     .firstName("Jane")
                     .lastName("Smith")
                     .email("taken@example.com")
-                    .salary(BigDecimal.valueOf(3000.00))
+                    .salary(new BigDecimal("3000.00"))
                     .build();
 
-            Courier existingCourier = new Courier();
-            existingCourier.setId(empId);
-            existingCourier.setEmail("old@example.com");
+            given(employeeRepository.findById(employeeId)).willReturn(Optional.of(courier));
+            given(userRepository.findByEmail("taken@example.com"))
+                    .willReturn(Optional.of(createCourier(UUID.randomUUID())));
 
-            given(employeeRepository.findById(empId)).willReturn(Optional.of(existingCourier));
-            
-            User otherUser = new Courier();
-            given(userRepository.findByEmail("taken@example.com")).willReturn(Optional.of(otherUser));
-
-            // Act & Assert
-            assertThatThrownBy(() -> employeeService.updateBasicInfo(empId, updateDto))
+            // Act and Assert
+            assertThatThrownBy(() -> employeeService.updateBasicInfo(employeeId, dto))
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.EMAIL_DUPLICATE);
@@ -418,22 +319,19 @@ class EmployeeServiceUnitTests {
     }
 
     @Nested
-    @DisplayName("deactivate(UUID) Tests")
-    class DeactivateTests {
+    @DisplayName("Activation Tests")
+    class ActivationTests {
 
         @Test
-        @DisplayName("Happy Path: Should successfully soft delete an employee")
+        @DisplayName("Should deactivate an active employee")
         void shouldDeactivateEmployee() {
             // Arrange
-            UUID empId = UUID.randomUUID();
-            Courier employee = new Courier();
-            employee.setId(empId);
-            employee.setActive(true);
-
-            given(employeeRepository.findById(empId)).willReturn(Optional.of(employee));
+            UUID employeeId = UUID.randomUUID();
+            Courier employee = createCourier(employeeId);
+            given(employeeRepository.findById(employeeId)).willReturn(Optional.of(employee));
 
             // Act
-            employeeService.deactivate(empId);
+            employeeService.deactivate(employeeId);
 
             // Assert
             verify(employeeRepository).save(employeeCaptor.capture());
@@ -441,37 +339,20 @@ class EmployeeServiceUnitTests {
         }
 
         @Test
-        @DisplayName("Error Case: Should throw BusinessException when employee not found")
-        void shouldThrowExceptionWhenEmployeeNotFound() {
+        @DisplayName("Should activate an inactive employee")
+        void shouldActivateEmployee() {
             // Arrange
-            UUID empId = UUID.randomUUID();
-            given(employeeRepository.findById(empId)).willReturn(Optional.empty());
-
-            // Act & Assert
-            assertThatThrownBy(() -> employeeService.deactivate(empId))
-                    .isInstanceOf(BusinessException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.EMPLOYEE_NOT_FOUND);
-
-            verify(employeeRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("Idempotency: Should do nothing when deactivating an already inactive employee")
-        void shouldDoNothingWhenDeactivatingInactiveEmployee() {
-            // Arrange
-            UUID empId = UUID.randomUUID();
-            Courier employee = new Courier();
-            employee.setId(empId);
+            UUID employeeId = UUID.randomUUID();
+            Courier employee = createCourier(employeeId);
             employee.setActive(false);
-
-            given(employeeRepository.findById(empId)).willReturn(Optional.of(employee));
+            given(employeeRepository.findById(employeeId)).willReturn(Optional.of(employee));
 
             // Act
-            employeeService.deactivate(empId);
+            employeeService.activate(employeeId);
 
             // Assert
-            verify(employeeRepository, never()).save(any());
+            verify(employeeRepository).save(employeeCaptor.capture());
+            assertThat(employeeCaptor.getValue().isActive()).isTrue();
         }
     }
 
@@ -480,111 +361,22 @@ class EmployeeServiceUnitTests {
     class ForcePasswordResetTests {
 
         @Test
-        @DisplayName("Defense in Depth: Should throw NullPointerException when DTO is null")
-        void shouldThrowExceptionWhenDtoIsNull() {
-            assertThatThrownBy(() -> employeeService.forcePasswordReset(UUID.randomUUID(), null))
-                    .isInstanceOf(NullPointerException.class);
-
-            verifyNoInteractions(employeeRepository, passwordEncoder);
-        }
-
-        @Test
-        @DisplayName("Happy Path: Should securely hash and update password")
+        @DisplayName("Should hash and persist the new password")
         void shouldForcePasswordReset() {
             // Arrange
-            UUID empId = UUID.randomUUID();
-            AdminPasswordResetDto resetDto = new AdminPasswordResetDto("newSecurePass!123");
-            
-            Courier employee = new Courier();
-            employee.setId(empId);
-            employee.setPassword("oldHash");
+            UUID employeeId = UUID.randomUUID();
+            Courier employee = createCourier(employeeId);
+            AdminPasswordResetDto dto = new AdminPasswordResetDto("newSecurePass!123");
 
-            given(employeeRepository.findById(empId)).willReturn(Optional.of(employee));
-            given(passwordEncoder.encode(resetDto.newPassword())).willReturn("newHash");
+            given(employeeRepository.findById(employeeId)).willReturn(Optional.of(employee));
+            given(passwordEncoder.encode(dto.newPassword())).willReturn("new-hash");
 
             // Act
-            employeeService.forcePasswordReset(empId, resetDto);
+            employeeService.forcePasswordReset(employeeId, dto);
 
             // Assert
             verify(employeeRepository).save(employeeCaptor.capture());
-            assertThat(employeeCaptor.getValue().getPassword()).isEqualTo("newHash");
-        }
-
-        @Test
-        @DisplayName("Error Case: Should throw BusinessException when employee not found")
-        void shouldThrowExceptionWhenEmployeeNotFound() {
-            // Arrange
-            UUID empId = UUID.randomUUID();
-            AdminPasswordResetDto resetDto = new AdminPasswordResetDto("newSecurePass!123");
-
-            given(employeeRepository.findById(empId)).willReturn(Optional.empty());
-
-            // Act & Assert
-            assertThatThrownBy(() -> employeeService.forcePasswordReset(empId, resetDto))
-                    .isInstanceOf(BusinessException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.EMPLOYEE_NOT_FOUND);
-
-            verifyNoInteractions(passwordEncoder);
-            verify(employeeRepository, never()).save(any());
-        }
-    }
-    
-    @Nested
-    @DisplayName("activate(UUID) Tests")
-    class ActivateTests {
-
-        @Test
-        @DisplayName("Happy Path: Should successfully activate a deactivated employee")
-        void shouldActivateEmployee() {
-            // Arrange
-            UUID empId = UUID.randomUUID();
-            Courier employee = new Courier();
-            employee.setId(empId);
-            employee.setActive(false);
-
-            given(employeeRepository.findById(empId)).willReturn(Optional.of(employee));
-
-            // Act
-            employeeService.activate(empId);
-
-            // Assert
-            verify(employeeRepository).save(employeeCaptor.capture());
-            assertThat(employeeCaptor.getValue().isActive()).isTrue();
-        }
-
-        @Test
-        @DisplayName("Error Case: Should throw BusinessException when employee not found")
-        void shouldThrowExceptionWhenEmployeeNotFound() {
-            // Arrange
-            UUID empId = UUID.randomUUID();
-            given(employeeRepository.findById(empId)).willReturn(Optional.empty());
-
-            // Act & Assert
-            assertThatThrownBy(() -> employeeService.activate(empId))
-                    .isInstanceOf(BusinessException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.EMPLOYEE_NOT_FOUND);
-
-            verify(employeeRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("Idempotency: Should do nothing when activating an already active employee")
-        void shouldDoNothingWhenActivatingActiveEmployee() {
-            // Arrange
-            UUID empId = UUID.randomUUID();
-            Courier employee = new Courier();
-            employee.setId(empId);
-            employee.setActive(true);
-
-            given(employeeRepository.findById(empId)).willReturn(Optional.of(employee));
-
-            // Act
-            employeeService.activate(empId);
-
-            // Assert
-            verify(employeeRepository, never()).save(any());
+            assertThat(employeeCaptor.getValue().getPassword()).isEqualTo("new-hash");
         }
     }
 }

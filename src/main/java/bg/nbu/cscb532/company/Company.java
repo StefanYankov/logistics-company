@@ -11,18 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
 /**
- * Represents the core logistic company operating the network.
- *
- * TODO: (Multi-tenancy) For a multi-tenant SaaS application, this entity would represent a tenant.
- *  Implementing multi-tenancy would involve:
- *  1. Adding a 'companyId' (or 'tenantId') foreign key to almost every other entity (User, Office, Shipment, etc.).
- *  2. Modifying the JWT structure to include a 'companyId' claim upon successful authentication.
- *  3. Implementing a custom Spring Security filter or AOP aspect to automatically inject a 'companyId'
- *     into all database queries (e.g., via Hibernate filters or a custom TenantContext).
- *  4. Ensuring all repository methods implicitly filter by the current user's 'companyId'
- *     to guarantee data isolation between tenants.
- *  5. Adjusting 'User' creation/registration to link to a specific 'Company'.
- *  This would allow a single application instance to serve multiple distinct companies, each with its own isolated data.
+ * Represents the logistics company operating the office network.
  */
 @Entity
 @Getter
