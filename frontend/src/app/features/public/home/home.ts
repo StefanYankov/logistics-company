@@ -19,14 +19,11 @@ export class Home implements OnInit {
     if (this.authService.isLoggedIn()) {
       const decodedToken = this.authService.getDecodedToken();
       if (decodedToken) {
-        if (decodedToken.role === 'ROLE_CLIENT') {
-           this.router.navigate(['/app']);
-        } else if (decodedToken.role === 'ROLE_ADMIN') {
-            // TODO: Redirect to admin dashboard
-            this.router.navigate(['/app/shipments']);
-        } else {
-           this.router.navigate(['/app/shipments']);
-        }
+        const targetRoute = decodedToken.role === 'ROLE_CLIENT'
+          ? ['/app']
+          : ['/app/shipments'];
+
+        this.router.navigate(targetRoute);
       }
     }
   }
