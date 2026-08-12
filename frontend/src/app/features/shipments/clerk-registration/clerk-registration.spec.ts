@@ -155,4 +155,72 @@ describe('ClerkRegistration', () => {
       expect(component.quickRegisterError()).toBe('Phone already exists');
     });
   });
+
+  it('should calculate percentage add-ons from the configured base price', () => {
+    // Arrange
+    component.pricingConfig.set({
+      basePrice: 5,
+      pricePerKg: 1,
+      addressSurcharge: 3
+    });
+    component.availableServices.set([
+      {
+        id: 1,
+        name: 'Fragile',
+        pricingType: 'FIXED_AMOUNT',
+        pricingValue: 3
+      },
+      {
+        id: 5,
+        name: 'Heavy Duty Oversize',
+        pricingType: 'PERCENTAGE_OF_BASE',
+        pricingValue: 0.25
+      }
+    ]);
+    component.weight.set(2);
+    component.destinationType.set('OFFICE');
+    component.selectedServiceIds.set([1, 5]);
+
+    // Act
+    const result = component.estimatedPrice();
+
+    // Assert
+    expect(result).toBe(11.25);
+  });
+
+  it('should calculate the same price regardless of add-on selection order', () => {
+    // Arrange
+    component.pricingConfig.set({
+      basePrice: 5,
+      pricePerKg: 1,
+      addressSurcharge: 3
+    });
+    component.availableServices.set([
+      {
+        id: 1,
+        name: 'Fragile',
+        pricingType: 'FIXED_AMOUNT',
+        pricingValue: 3
+      },
+      {
+        id: 5,
+        name: 'Heavy Duty Oversize',
+        pricingType: 'PERCENTAGE_OF_BASE',
+        pricingValue: 0.25
+      }
+    ]);
+    component.weight.set(2);
+    component.destinationType.set('ADDRESS');
+
+    // Act
+    component.selectedServiceIds.set([1, 5]);
+    const firstResult = component.estimatedPrice();
+
+    component.selectedServiceIds.set([5, 1]);
+    const secondResult = component.estimatedPrice();
+
+    // Assert
+    expect(firstResult).toBe(14.25);
+    expect(secondResult).toBe(firstResult);
+  });
 });

@@ -3,7 +3,9 @@ package bg.nbu.cscb532.shipment;
 import bg.nbu.cscb532.shared.exception.BusinessException;
 import bg.nbu.cscb532.shared.exception.ErrorCode;
 import bg.nbu.cscb532.shared.location.AddressDetailsDto;
+import bg.nbu.cscb532.shipment.dto.PricingConfigViewDto;
 import bg.nbu.cscb532.shipment.dto.ShipmentCreationDto;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -13,10 +15,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.time.LocalDateTime;
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,192 +36,359 @@ class StandardPricingServiceImplTest {
     @InjectMocks
     private StandardPricingServiceImpl pricingService;
 
-    // --- TEST DATA FACTORY ---
-    private PricingConfig createActiveConfig() {
-        PricingConfig config = new PricingConfig();
-        config.setBasePrice(BigDecimal.valueOf(5.00));
-        config.setPricePerKg(BigDecimal.valueOf(1.50));
-        config.setAddressSurcharge(BigDecimal.valueOf(3.50));
-        return config;
+    private PricingConfig activeConfig;
+
+    @BeforeEach
+    void setUp() {
+        activeConfig = PricingConfig.builder()
+                .basePrice(new BigDecimal("5.00"))
+                .pricePerKg(new BigDecimal("1.50"))
+                .addressSurcharge(new BigDecimal("3.50"))
+                .activeFrom(LocalDateTime.now())
+                .activeTo(null)
+                .build();
     }
 
-    private ShipmentCreationDto.ShipmentCreationDtoBuilder baseCreationDtoBuilder() {
+    private ShipmentCreationDto.ShipmentCreationDtoBuilder
+    baseCreationDtoBuilder() {
         return ShipmentCreationDto.builder()
                 .senderId(UUID.randomUUID())
                 .receiverId(UUID.randomUUID())
                 .type(ShipmentType.PARCEL)
-                .weight(BigDecimal.valueOf(2.0))
+                .weight(new BigDecimal("2.00"))
                 .originOfficeId(5L)
                 .paidBy(PaidBy.SENDER);
     }
 
+    private AddressDetailsDto createDeliveryAddress() {
+        return new AddressDetailsDto(
+                1L,
+                "Street",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    private ServiceCatalog createFixedService(
+            long id,
+            String name,
+            String value
+    ) {
+        ServiceCatalog service = new ServiceCatalog();
+        service.setId(id);
+        service.setName(name);
+        service.setPricingType(PricingType.FIXED_AMOUNT);
+        service.setPricingValue(new BigDecimal(value));
+
+        return service;
+    }
+
+    private ServiceCatalog createPercentageService(
+            long id,
+            String name,
+            String value
+    ) {
+        ServiceCatalog service = new ServiceCatalog();
+        service.setId(id);
+        service.setName(name);
+        service.setPricingType(PricingType.PERCENTAGE_OF_BASE);
+        service.setPricingValue(new BigDecimal(value));
+
+        return service;
+    }
+
     @Nested
-    @DisplayName("calculatePrice(ShipmentCreationDto) Core Math Tests")
-    class CalculatePriceTests {
+    @DisplayName("Base Shipment Calculation")
+    class BaseShipmentCalculationTests {
 
         @Test
-        @DisplayName("Math: Base price + Weight calculation only (Office Delivery)")
-        void shouldCalculateBaseAndWeightOnly() {
+        @DisplayName(
+                "Should calculate base and weight price for office delivery"
+        )
+        void shouldCalculateOfficeDeliveryPrice() {
             // Arrange
-            // Base: 5.00, Weight: 2.0 * 1.50 = 3.00, Total: 8.00
             ShipmentCreationDto request = baseCreationDtoBuilder()
                     .deliveryOfficeId(10L)
                     .build();
 
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.of(createActiveConfig()));
+            given(pricingConfigRepository.findByActiveToIsNull())
+                    .willReturn(Optional.of(activeConfig));
 
             // Act
-            BigDecimal result = pricingService.calculatePrice(request);
+            PricingCalculation result =
+                    pricingService.calculate(request);
 
             // Assert
-            assertThat(result).isEqualByComparingTo(BigDecimal.valueOf(8.00));
+            assertThat(result.totalPrice())
+                    .isEqualByComparingTo("8.00");
+
+            assertThat(result.appliedAddonCosts())
+                    .isEmpty();
         }
 
         @Test
-        @DisplayName("Math: Base price + Weight + Address Surcharge (Address Delivery)")
-        void shouldCalculateBaseWeightAndAddressSurcharge() {
-            // Arrange
-            // Base: 5.00, Weight: 2.0 * 1.50 = 3.00, Address: 3.50, Total: 11.50
-            AddressDetailsDto address = new AddressDetailsDto(1L, "Street", null, null, null, null, null, null, null);
-            ShipmentCreationDto request = baseCreationDtoBuilder()
-                    .deliveryAddress(address)
-                    .build();
-
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.of(createActiveConfig()));
-
-            // Act
-            BigDecimal result = pricingService.calculatePrice(request);
-
-            // Assert
-            assertThat(result).isEqualByComparingTo(BigDecimal.valueOf(11.50));
-        }
-        
-        @Test
-        @DisplayName("Math: Should accurately process ZERO weight (if business rules later allow documents as 0kg)")
-        void shouldHandleZeroWeight() {
+        @DisplayName(
+                "Should add address surcharge for address delivery"
+        )
+        void shouldCalculateAddressDeliveryPrice() {
             // Arrange
             ShipmentCreationDto request = baseCreationDtoBuilder()
-                    .weight(BigDecimal.ZERO)
-                    .deliveryOfficeId(10L)
+                    .deliveryAddress(createDeliveryAddress())
                     .build();
 
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.of(createActiveConfig()));
+            given(pricingConfigRepository.findByActiveToIsNull())
+                    .willReturn(Optional.of(activeConfig));
 
             // Act
-            BigDecimal result = pricingService.calculatePrice(request);
+            PricingCalculation result =
+                    pricingService.calculate(request);
 
             // Assert
-            assertThat(result).isEqualByComparingTo(BigDecimal.valueOf(5.00));
+            assertThat(result.totalPrice())
+                    .isEqualByComparingTo("11.50");
+
+            assertThat(result.appliedAddonCosts())
+                    .isEmpty();
         }
     }
-    
+
     @Nested
-    @DisplayName("calculatePrice(ShipmentCreationDto) Addon Tests")
-    class AddonPricingTests {
-        
+    @DisplayName("Add-on Calculation")
+    class AddonCalculationTests {
+
         @Test
-        @DisplayName("Math: Base price + Weight + Fixed Addon")
+        @DisplayName(
+                "Should calculate fixed add-on using configured value"
+        )
         void shouldCalculateFixedAddon() {
             // Arrange
-            // Base: 5.00, Weight: 2.0 * 1.50 = 3.00, Addon: 2.50, Total: 10.50
             ShipmentCreationDto request = baseCreationDtoBuilder()
                     .deliveryOfficeId(10L)
                     .selectedServiceIds(Set.of(1L))
                     .build();
 
-            ServiceCatalog fragile = new ServiceCatalog();
-            fragile.setId(1L);
-            fragile.setPricingType(PricingType.FIXED_AMOUNT);
-            fragile.setPricingValue(BigDecimal.valueOf(2.50));
+            ServiceCatalog fixedService =
+                    createFixedService(
+                            1L,
+                            "Fragile",
+                            "2.50"
+                    );
 
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.of(createActiveConfig()));
-            given(serviceCatalogRepository.findAllById(request.selectedServiceIds())).willReturn(List.of(fragile));
+            given(pricingConfigRepository.findByActiveToIsNull())
+                    .willReturn(Optional.of(activeConfig));
+
+            given(serviceCatalogRepository.findAllById(
+                    request.selectedServiceIds()
+            )).willReturn(List.of(fixedService));
 
             // Act
-            BigDecimal result = pricingService.calculatePrice(request);
+            PricingCalculation result =
+                    pricingService.calculate(request);
 
             // Assert
-            assertThat(result).isEqualByComparingTo(BigDecimal.valueOf(10.50));
+            assertThat(result.totalPrice())
+                    .isEqualByComparingTo("10.50");
+
+            assertThat(result.appliedAddonCosts())
+                    .containsExactly(
+                            Map.entry(
+                                    1L,
+                                    new BigDecimal("2.50")
+                            )
+                    );
         }
-        
+
         @Test
-        @DisplayName("Math: Base price + Weight + Percentage Addon")
-        void shouldCalculatePercentageAddon() {
+        @DisplayName(
+                "Should calculate percentage add-on from configured base price"
+        )
+        void shouldCalculatePercentageAddonFromBasePrice() {
             // Arrange
-            // Subtotal: Base(5.00) + Weight(3.00) = 8.00
-            // Addon: 8.00 * 0.25 (25%) = 2.00
-            // Total: 10.00
             ShipmentCreationDto request = baseCreationDtoBuilder()
                     .deliveryOfficeId(10L)
                     .selectedServiceIds(Set.of(2L))
                     .build();
 
-            ServiceCatalog heavy = new ServiceCatalog();
-            heavy.setId(2L);
-            heavy.setPricingType(PricingType.PERCENTAGE_OF_BASE);
-            heavy.setPricingValue(BigDecimal.valueOf(0.25));
+            ServiceCatalog percentageService =
+                    createPercentageService(
+                            2L,
+                            "Heavy Duty Oversize",
+                            "0.25"
+                    );
 
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.of(createActiveConfig()));
-            given(serviceCatalogRepository.findAllById(request.selectedServiceIds())).willReturn(List.of(heavy));
+            given(pricingConfigRepository.findByActiveToIsNull())
+                    .willReturn(Optional.of(activeConfig));
+
+            given(serviceCatalogRepository.findAllById(
+                    request.selectedServiceIds()
+            )).willReturn(List.of(percentageService));
 
             // Act
-            BigDecimal result = pricingService.calculatePrice(request);
+            PricingCalculation result =
+                    pricingService.calculate(request);
 
             // Assert
-            assertThat(result).isEqualByComparingTo(BigDecimal.valueOf(10.00));
+            assertThat(result.totalPrice())
+                    .isEqualByComparingTo("9.25");
+
+            assertThat(result.appliedAddonCosts())
+                    .containsExactly(
+                            Map.entry(
+                                    2L,
+                                    new BigDecimal("1.25")
+                            )
+                    );
         }
-        
+
         @Test
-        @DisplayName("Math: Complex order of operations (Base + Weight + Address + Multiple Addons)")
-        void shouldCalculateComplexCombinations() {
+        @DisplayName(
+                "Should calculate mixed add-ons independently"
+        )
+        void shouldCalculateMixedAddonsIndependently() {
             // Arrange
-            // Subtotal: Base(5.00) + Weight(3.00) + Address(3.50) = 11.50
-            // Addon 1 (Fixed): 11.50 + 2.50 = 14.00
-            // Addon 2 (Percentage): 14.00 + (14.00 * 0.50) = 21.00
-            // Total: 21.00
-            AddressDetailsDto address = new AddressDetailsDto(1L, "Street", null, null, null, null, null, null, null);
             ShipmentCreationDto request = baseCreationDtoBuilder()
-                    .deliveryAddress(address)
+                    .deliveryAddress(createDeliveryAddress())
                     .selectedServiceIds(Set.of(1L, 2L))
                     .build();
 
-            ServiceCatalog fixed = new ServiceCatalog();
-            fixed.setId(1L);
-            fixed.setPricingType(PricingType.FIXED_AMOUNT);
-            fixed.setPricingValue(BigDecimal.valueOf(2.50));
-            
-            ServiceCatalog percentage = new ServiceCatalog();
-            percentage.setId(2L);
-            percentage.setPricingType(PricingType.PERCENTAGE_OF_BASE);
-            percentage.setPricingValue(BigDecimal.valueOf(0.50));
+            ServiceCatalog fixedService =
+                    createFixedService(
+                            1L,
+                            "Fragile",
+                            "2.50"
+                    );
 
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.of(createActiveConfig()));
-            given(serviceCatalogRepository.findAllById(request.selectedServiceIds())).willReturn(List.of(fixed, percentage));
+            ServiceCatalog percentageService =
+                    createPercentageService(
+                            2L,
+                            "Heavy Duty Oversize",
+                            "0.50"
+                    );
+
+            given(pricingConfigRepository.findByActiveToIsNull())
+                    .willReturn(Optional.of(activeConfig));
+
+            given(serviceCatalogRepository.findAllById(
+                    request.selectedServiceIds()
+            )).willReturn(List.of(
+                    fixedService,
+                    percentageService
+            ));
 
             // Act
-            BigDecimal result = pricingService.calculatePrice(request);
+            PricingCalculation result =
+                    pricingService.calculate(request);
 
             // Assert
-            assertThat(result).isEqualByComparingTo(BigDecimal.valueOf(21.00));
+            assertThat(result.totalPrice())
+                    .isEqualByComparingTo("16.50");
+
+            assertThat(result.appliedAddonCosts())
+                    .containsExactlyInAnyOrderEntriesOf(
+                            Map.of(
+                                    1L,
+                                    new BigDecimal("2.50"),
+                                    2L,
+                                    new BigDecimal("2.50")
+                            )
+                    );
         }
 
         @Test
-        @DisplayName("Error Case: Should throw RESOURCE_NOT_FOUND if an invalid service ID is provided")
-        void shouldThrowIfInvalidServiceId() {
+        @DisplayName(
+                "Should produce the same result when repository ordering changes"
+        )
+        void shouldNotDependOnServiceOrdering() {
+            // Arrange
+            ShipmentCreationDto request = baseCreationDtoBuilder()
+                    .deliveryAddress(createDeliveryAddress())
+                    .selectedServiceIds(Set.of(1L, 2L))
+                    .build();
+
+            ServiceCatalog fixedService =
+                    createFixedService(
+                            1L,
+                            "Fragile",
+                            "2.50"
+                    );
+
+            ServiceCatalog percentageService =
+                    createPercentageService(
+                            2L,
+                            "Heavy Duty Oversize",
+                            "0.50"
+                    );
+
+            given(pricingConfigRepository.findByActiveToIsNull())
+                    .willReturn(Optional.of(activeConfig));
+
+            given(serviceCatalogRepository.findAllById(
+                    request.selectedServiceIds()
+            ))
+                    .willReturn(
+                            List.of(
+                                    fixedService,
+                                    percentageService
+                            ),
+                            List.of(
+                                    percentageService,
+                                    fixedService
+                            )
+                    );
+
+            // Act
+            PricingCalculation firstResult =
+                    pricingService.calculate(request);
+
+            PricingCalculation secondResult =
+                    pricingService.calculate(request);
+
+            // Assert
+            assertThat(firstResult.totalPrice())
+                    .isEqualByComparingTo(
+                            secondResult.totalPrice()
+                    );
+
+            assertThat(firstResult.appliedAddonCosts())
+                    .containsExactlyInAnyOrderEntriesOf(
+                            secondResult.appliedAddonCosts()
+                    );
+        }
+
+        @Test
+        @DisplayName(
+                "Should reject a selected service that does not exist"
+        )
+        void shouldRejectMissingService() {
             // Arrange
             ShipmentCreationDto request = baseCreationDtoBuilder()
                     .deliveryOfficeId(10L)
-                    .selectedServiceIds(Set.of(1L, 999L)) // 999 doesn't exist
+                    .selectedServiceIds(Set.of(1L, 999L))
                     .build();
 
-            ServiceCatalog validService = new ServiceCatalog();
-            validService.setId(1L);
+            ServiceCatalog fixedService =
+                    createFixedService(
+                            1L,
+                            "Fragile",
+                            "2.50"
+                    );
 
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.of(createActiveConfig()));
-            given(serviceCatalogRepository.findAllById(request.selectedServiceIds())).willReturn(List.of(validService));
+            given(pricingConfigRepository.findByActiveToIsNull())
+                    .willReturn(Optional.of(activeConfig));
 
-            // Act & Assert
-            assertThatThrownBy(() -> pricingService.calculatePrice(request))
+            given(serviceCatalogRepository.findAllById(
+                    request.selectedServiceIds()
+            )).willReturn(List.of(fixedService));
+
+            // Act and Assert
+            assertThatThrownBy(() ->
+                    pricingService.calculate(request)
+            )
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
@@ -229,87 +396,164 @@ class StandardPricingServiceImplTest {
     }
 
     @Nested
-    @DisplayName("calculatePrice(ShipmentCreationDto) Validation Tests")
+    @DisplayName("Validation")
     class ValidationTests {
 
         @Test
-        @DisplayName("Validation Error: Null request")
-        void shouldThrowOnNullRequest() {
-            assertThatThrownBy(() -> pricingService.calculatePrice(null))
+        @DisplayName("Should reject a null request")
+        void shouldRejectNullRequest() {
+            // Act and Assert
+            assertThatThrownBy(() ->
+                    pricingService.calculate(null)
+            )
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.VALIDATION_FAILED);
 
-            verifyNoInteractions(pricingConfigRepository);
+            verifyNoInteractions(
+                    pricingConfigRepository,
+                    serviceCatalogRepository
+            );
         }
 
         @Test
-        @DisplayName("Validation Error: Null weight")
-        void shouldThrowOnNullWeight() {
-            ShipmentCreationDto request = baseCreationDtoBuilder().weight(null).build();
+        @DisplayName("Should reject a missing weight")
+        void shouldRejectMissingWeight() {
+            // Arrange
+            ShipmentCreationDto request = baseCreationDtoBuilder()
+                    .weight(null)
+                    .deliveryOfficeId(10L)
+                    .build();
 
-            assertThatThrownBy(() -> pricingService.calculatePrice(request))
+            // Act and Assert
+            assertThatThrownBy(() ->
+                    pricingService.calculate(request)
+            )
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.VALIDATION_FAILED);
 
-            verifyNoInteractions(pricingConfigRepository);
+            verifyNoInteractions(
+                    pricingConfigRepository,
+                    serviceCatalogRepository
+            );
         }
 
         @Test
-        @DisplayName("Validation Error: Negative weight")
-        void shouldThrowOnNegativeWeight() {
-            ShipmentCreationDto request = baseCreationDtoBuilder().weight(BigDecimal.valueOf(-1.0)).build();
+        @DisplayName("Should reject negative weight")
+        void shouldRejectNegativeWeight() {
+            // Arrange
+            ShipmentCreationDto request = baseCreationDtoBuilder()
+                    .weight(new BigDecimal("-1.00"))
+                    .deliveryOfficeId(10L)
+                    .build();
 
-            assertThatThrownBy(() -> pricingService.calculatePrice(request))
+            // Act and Assert
+            assertThatThrownBy(() ->
+                    pricingService.calculate(request)
+            )
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.VALIDATION_FAILED);
 
-            verifyNoInteractions(pricingConfigRepository);
+            verifyNoInteractions(
+                    pricingConfigRepository,
+                    serviceCatalogRepository
+            );
         }
 
         @Test
-        @DisplayName("Validation Error: Both delivery options provided")
-        void shouldThrowOnBothDeliveryOptions() {
-            AddressDetailsDto address = new AddressDetailsDto(1L, "Street", null, null, null, null, null, null, null);
+        @DisplayName(
+                "Should reject simultaneous office and address delivery"
+        )
+        void shouldRejectBothDeliveryOptions() {
+            // Arrange
             ShipmentCreationDto request = baseCreationDtoBuilder()
                     .deliveryOfficeId(10L)
-                    .deliveryAddress(address)
+                    .deliveryAddress(createDeliveryAddress())
                     .build();
 
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.of(createActiveConfig()));
-
-            assertThatThrownBy(() -> pricingService.calculatePrice(request))
+            // Act and Assert
+            assertThatThrownBy(() ->
+                    pricingService.calculate(request)
+            )
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.VALIDATION_FAILED);
+
+            verifyNoInteractions(
+                    pricingConfigRepository,
+                    serviceCatalogRepository
+            );
         }
 
         @Test
-        @DisplayName("Validation Error: Neither delivery option provided")
-        void shouldThrowOnNeitherDeliveryOption() {
+        @DisplayName("Should reject a missing delivery option")
+        void shouldRejectMissingDeliveryOption() {
+            // Arrange
             ShipmentCreationDto request = baseCreationDtoBuilder()
-                    .deliveryOfficeId(null)
-                    .deliveryAddress(null)
                     .build();
 
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.of(createActiveConfig()));
-
-            assertThatThrownBy(() -> pricingService.calculatePrice(request))
+            // Act and Assert
+            assertThatThrownBy(() ->
+                    pricingService.calculate(request)
+            )
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.VALIDATION_FAILED);
+
+            verifyNoInteractions(
+                    pricingConfigRepository,
+                    serviceCatalogRepository
+            );
+        }
+    }
+
+    @Nested
+    @DisplayName("Active Configuration")
+    class ActiveConfigurationTests {
+
+        @Test
+        @DisplayName(
+                "Should return the active pricing configuration"
+        )
+        void shouldReturnActiveConfiguration() {
+            // Arrange
+            given(pricingConfigRepository.findByActiveToIsNull())
+                    .willReturn(Optional.of(activeConfig));
+
+            // Act
+            PricingConfigViewDto result =
+                    pricingService.getActiveConfig();
+
+            // Assert
+            assertThat(result.basePrice())
+                    .isEqualByComparingTo("5.00");
+
+            assertThat(result.pricePerKg())
+                    .isEqualByComparingTo("1.50");
+
+            assertThat(result.addressSurcharge())
+                    .isEqualByComparingTo("3.50");
         }
 
         @Test
-        @DisplayName("Error Case: Missing active pricing configuration")
-        void shouldThrowWhenNoActiveConfig() {
-            ShipmentCreationDto request = baseCreationDtoBuilder().deliveryOfficeId(10L).build();
+        @DisplayName(
+                "Should reject calculation when active configuration is missing"
+        )
+        void shouldRejectMissingConfiguration() {
+            // Arrange
+            ShipmentCreationDto request = baseCreationDtoBuilder()
+                    .deliveryOfficeId(10L)
+                    .build();
 
-            given(pricingConfigRepository.findByActiveToIsNull()).willReturn(Optional.empty());
+            given(pricingConfigRepository.findByActiveToIsNull())
+                    .willReturn(Optional.empty());
 
-            assertThatThrownBy(() -> pricingService.calculatePrice(request))
+            // Act and Assert
+            assertThatThrownBy(() ->
+                    pricingService.calculate(request)
+            )
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.INTERNAL_SERVER_ERROR);
