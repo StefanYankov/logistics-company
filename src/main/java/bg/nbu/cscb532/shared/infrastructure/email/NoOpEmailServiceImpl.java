@@ -1,28 +1,47 @@
 package bg.nbu.cscb532.shared.infrastructure.email;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * A dummy implementation of the EmailService for local development.
- * Instead of physically calling a paid API (like SendGrid), this safely dumps
- * the links and tokens to the application console.
- * This satisfies the architectural boundary while completely decoupling the tests
- * from internet reliability.
+ * Development-only implementation of {@link EmailService}.
+ * Instead of connecting to an external email provider, this implementation
+ * writes a formatted representation of the email and its action link to the
+ * application log.
  */
 @Slf4j
 @Service
+@Profile("dev")
 public class NoOpEmailServiceImpl implements EmailService {
 
-    // Usually, this base URL would be injected from application.yaml via @Value("${app.frontend.url}")
-    private static final String MOCK_FRONTEND_URL = "http://localhost:4200";
+    private final String frontendUrl;
 
+    public NoOpEmailServiceImpl(
+            @Value("${app.frontend-url}") String frontendUrl
+    ) {
+        this.frontendUrl = frontendUrl;
+    }
+
+    /**
+     * Logs a simulated account-verification email containing the verification link.
+     *
+     * @param to    the recipient email address
+     * @param token the raw verification token included in the development link
+     */
     @Override
     public void sendVerificationEmail(String to, String token) {
-        String verificationLink = MOCK_FRONTEND_URL + "/verify?token=" + token;
-        
+        String verificationLink = UriComponentsBuilder
+                .fromUriString(frontendUrl)
+                .path("/verify")
+                .queryParam("token", token)
+                .build()
+                .toUriString();
+
         log.info("==========================================================================");
-        log.info("📧 MOCK EMAIL DISPATCHED");
+        log.info("MOCK EMAIL DISPATCHED");
         log.info("Type: EMAIL VERIFICATION");
         log.info("To: {}", to);
         log.info("Action Required: Please click the following link to activate your account.");
@@ -30,12 +49,23 @@ public class NoOpEmailServiceImpl implements EmailService {
         log.info("==========================================================================");
     }
 
+    /**
+     * Logs a simulated password-reset email containing the reset link.
+     *
+     * @param to    the recipient email address
+     * @param token the raw password-reset token included in the development link
+     */
     @Override
     public void sendPasswordResetEmail(String to, String token) {
-        String resetLink = MOCK_FRONTEND_URL + "/reset-password?token=" + token;
-        
+        String resetLink = UriComponentsBuilder
+                .fromUriString(frontendUrl)
+                .path("/reset-password")
+                .queryParam("token", token)
+                .build()
+                .toUriString();
+
         log.info("==========================================================================");
-        log.info("📧 MOCK EMAIL DISPATCHED");
+        log.info("MOCK EMAIL DISPATCHED");
         log.info("Type: PASSWORD RESET");
         log.info("To: {}", to);
         log.info("Action Required: Please click the following link to reset your password.");

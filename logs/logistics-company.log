@@ -1,0 +1,327 @@
+2026-08-12T11:16:04.027+03:00  INFO 23236 --- [logistics-company] [main] b.n.cscb532.LogisticsCompanyApplication  : Starting LogisticsCompanyApplication using Java 25.0.3 with PID 23236 (C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany\build\classes\java\main started by SYank in C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany)
+2026-08-12T11:16:04.043+03:00 DEBUG 23236 --- [logistics-company] [main] b.n.cscb532.LogisticsCompanyApplication  : Running with Spring Boot v4.0.5, Spring v7.0.6
+2026-08-12T11:16:04.045+03:00  INFO 23236 --- [logistics-company] [main] b.n.cscb532.LogisticsCompanyApplication  : No active profile set, falling back to 1 default profile: "default"
+2026-08-12T11:16:16.665+03:00  INFO 23236 --- [logistics-company] [main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-08-12T11:16:16.667+03:00  INFO 23236 --- [logistics-company] [main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.20]
+2026-08-12T11:16:18.292+03:00 ERROR 23236 --- [logistics-company] [main] t.s.DeferredServletContainerInitializers : Error starting Tomcat context. Exception: org.springframework.beans.factory.UnsatisfiedDependencyException. Message: Error creating bean with name 'jwtAuthenticationFilter' defined in file [C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany\build\classes\java\main\bg\nbu\cscb532\user\JwtAuthenticationFilter.class]: Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'customUserDetailsServiceImpl' defined in file [C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany\build\classes\java\main\bg\nbu\cscb532\user\CustomUserDetailsServiceImpl.class]: Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'userRepository' defined in bg.nbu.cscb532.user.UserRepository defined in @EnableJpaRepositories declared on DataJpaRepositoriesRegistrar.EnableJpaRepositoriesConfiguration: Cannot resolve reference to bean 'jpaSharedEM_entityManagerFactory' while setting bean property 'entityManager'
+2026-08-12T11:16:18.652+03:00  INFO 23236 --- [logistics-company] [main] o.apache.catalina.core.StandardService   : Stopping service [Tomcat]
+2026-08-12T11:16:18.690+03:00  WARN 23236 --- [logistics-company] [main] ConfigServletWebServerApplicationContext : Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+2026-08-12T11:16:18.995+03:00 ERROR 23236 --- [logistics-company] [main] o.s.boot.SpringApplication               : Application run failed
+
+org.springframework.context.ApplicationContextException: Unable to start web server
+	at org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext.onRefresh(ServletWebServerApplicationContext.java:167) ~[spring-boot-web-server-4.0.5.jar:4.0.5]
+	at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:615) ~[spring-context-7.0.6.jar:7.0.6]
+	at org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext.refresh(ServletWebServerApplicationContext.java:143) ~[spring-boot-web-server-4.0.5.jar:4.0.5]
+	at org.springframework.boot.SpringApplication.refresh(SpringApplication.java:756) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.SpringApplication.refreshContext(SpringApplication.java:445) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:321) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1365) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1354) ~[spring-boot-4.0.5.jar:4.0.5]
+	at bg.nbu.cscb532.LogisticsCompanyApplication.main(LogisticsCompanyApplication.java:10) ~[main/:na]
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+	at org.springframework.boot.tomcat.TomcatWebServer.initialize(TomcatWebServer.java:150) ~[spring-boot-tomcat-4.0.5.jar:4.0.5]
+	at org.springframework.boot.tomcat.TomcatWebServer.<init>(TomcatWebServer.java:110) ~[spring-boot-tomcat-4.0.5.jar:4.0.5]
+	at org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory.getTomcatWebServer(TomcatServletWebServerFactory.java:408) ~[spring-boot-tomcat-4.0.5.jar:4.0.5]
+	at org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory.getWebServer(TomcatServletWebServerFactory.java:166) ~[spring-boot-tomcat-4.0.5.jar:4.0.5]
+	at org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext.createWebServer(ServletWebServerApplicationContext.java:190) ~[spring-boot-web-server-4.0.5.jar:4.0.5]
+	at org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext.onRefresh(ServletWebServerApplicationContext.java:164) ~[spring-boot-web-server-4.0.5.jar:4.0.5]
+	... 8 common frames omitted
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'jwtAuthenticationFilter' defined in file [C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany\build\classes\java\main\bg\nbu\cscb532\user\JwtAuthenticationFilter.class]: Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'customUserDetailsServiceImpl' defined in file [C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany\build\classes\java\main\bg\nbu\cscb532\user\CustomUserDetailsServiceImpl.class]: Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'userRepository' defined in bg.nbu.cscb532.user.UserRepository defined in @EnableJpaRepositories declared on DataJpaRepositoriesRegistrar.EnableJpaRepositoriesConfiguration: Cannot resolve reference to bean 'jpaSharedEM_entityManagerFactory' while setting bean property 'entityManager'
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:804) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.autowireConstructor(ConstructorResolver.java:240) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.autowireConstructor(AbstractAutowireCapableBeanFactory.java:1382) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1221) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:565) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:201) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.getOrderedBeansOfType(ServletContextInitializerBeans.java:231) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:185) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:180) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAdaptableBeans(ServletContextInitializerBeans.java:165) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.<init>(ServletContextInitializerBeans.java:97) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.web.context.servlet.WebApplicationContextInitializer.initialize(WebApplicationContextInitializer.java:53) ~[spring-boot-4.0.5.jar:4.0.5]
+	at org.springframework.boot.tomcat.servlet.DeferredServletContainerInitializers.onStartup(DeferredServletContainerInitializers.java:55) ~[spring-boot-tomcat-4.0.5.jar:4.0.5]
+	at org.apache.catalina.core.StandardContext.startInternal(StandardContext.java:4416) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1162) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1158) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:328) ~[na:na]
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:149) ~[na:na]
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:714) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.core.StandardHost.startInternal(StandardHost.java:780) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1162) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1158) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:328) ~[na:na]
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:149) ~[na:na]
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:714) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.core.StandardEngine.startInternal(StandardEngine.java:201) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.core.StandardService.startInternal(StandardService.java:410) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.core.StandardServer.startInternal(StandardServer.java:864) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.apache.catalina.startup.Tomcat.start(Tomcat.java:435) ~[tomcat-embed-core-11.0.20.jar:11.0.20]
+	at org.springframework.boot.tomcat.TomcatWebServer.initialize(TomcatWebServer.java:131) ~[spring-boot-tomcat-4.0.5.jar:4.0.5]
+	... 13 common frames omitted
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'customUserDetailsServiceImpl' defined in file [C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany\build\classes\java\main\bg\nbu\cscb532\user\CustomUserDetailsServiceImpl.class]: Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'userRepository' defined in bg.nbu.cscb532.user.UserRepository defined in @EnableJpaRepositories declared on DataJpaRepositoriesRegistrar.EnableJpaRepositoriesConfiguration: Cannot resolve reference to bean 'jpaSharedEM_entityManagerFactory' while setting bean property 'entityManager'
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:804) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.autowireConstructor(ConstructorResolver.java:240) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.autowireConstructor(AbstractAutowireCapableBeanFactory.java:1382) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1221) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:565) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:201) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.config.DependencyDescriptor.resolveCandidate(DependencyDescriptor.java:229) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.doResolveDependency(DefaultListableBeanFactory.java:1762) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveDependency(DefaultListableBeanFactory.java:1651) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveAutowiredArgument(ConstructorResolver.java:912) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:791) ~[spring-beans-7.0.6.jar:7.0.6]
+	... 53 common frames omitted
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'userRepository' defined in bg.nbu.cscb532.user.UserRepository defined in @EnableJpaRepositories declared on DataJpaRepositoriesRegistrar.EnableJpaRepositoriesConfiguration: Cannot resolve reference to bean 'jpaSharedEM_entityManagerFactory' while setting bean property 'entityManager'
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:377) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.applyPropertyValues(AbstractAutowireCapableBeanFactory.java:1712) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.populateBean(AbstractAutowireCapableBeanFactory.java:1461) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:602) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:201) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveBean(DefaultListableBeanFactory.java:1225) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.doResolveDependency(DefaultListableBeanFactory.java:1704) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveDependency(DefaultListableBeanFactory.java:1651) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveAutowiredArgument(ConstructorResolver.java:912) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:791) ~[spring-beans-7.0.6.jar:7.0.6]
+	... 67 common frames omitted
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'jpaSharedEM_entityManagerFactory': Cannot resolve reference to bean 'entityManagerFactory' while setting constructor argument
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:377) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveConstructorArguments(ConstructorResolver.java:691) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiateUsingFactoryMethod(ConstructorResolver.java:513) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.instantiateUsingFactoryMethod(AbstractAutowireCapableBeanFactory.java:1362) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1194) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:565) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:201) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:356) ~[spring-beans-7.0.6.jar:7.0.6]
+	... 81 common frames omitted
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'flyway' defined in class path resource [org/springframework/boot/flyway/autoconfigure/FlywayAutoConfiguration$FlywayConfiguration.class]: Failed to instantiate [org.flywaydb.core.Flyway]: Factory method 'flyway' threw exception with message: Error creating bean with name 'dataSource' defined in class path resource [org/springframework/boot/jdbc/autoconfigure/DataSourceConfiguration$Hikari.class]: Failed to instantiate [com.zaxxer.hikari.HikariDataSource]: Factory method 'dataSource' threw exception with message: Cannot load driver class: org.postgresql.Driver
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiate(ConstructorResolver.java:657) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiateUsingFactoryMethod(ConstructorResolver.java:645) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.instantiateUsingFactoryMethod(AbstractAutowireCapableBeanFactory.java:1362) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1194) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:565) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:196) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:309) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:196) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:365) ~[spring-beans-7.0.6.jar:7.0.6]
+	... 93 common frames omitted
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [org.flywaydb.core.Flyway]: Factory method 'flyway' threw exception with message: Error creating bean with name 'dataSource' defined in class path resource [org/springframework/boot/jdbc/autoconfigure/DataSourceConfiguration$Hikari.class]: Failed to instantiate [com.zaxxer.hikari.HikariDataSource]: Factory method 'dataSource' threw exception with message: Cannot load driver class: org.postgresql.Driver
+	at org.springframework.beans.factory.support.SimpleInstantiationStrategy.lambda$instantiate$0(SimpleInstantiationStrategy.java:183) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.SimpleInstantiationStrategy.instantiateWithFactoryMethod(SimpleInstantiationStrategy.java:72) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.SimpleInstantiationStrategy.instantiate(SimpleInstantiationStrategy.java:152) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiate(ConstructorResolver.java:653) ~[spring-beans-7.0.6.jar:7.0.6]
+	... 105 common frames omitted
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'dataSource' defined in class path resource [org/springframework/boot/jdbc/autoconfigure/DataSourceConfiguration$Hikari.class]: Failed to instantiate [com.zaxxer.hikari.HikariDataSource]: Factory method 'dataSource' threw exception with message: Cannot load driver class: org.postgresql.Driver
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiate(ConstructorResolver.java:657) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiateUsingFactoryMethod(ConstructorResolver.java:645) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.instantiateUsingFactoryMethod(AbstractAutowireCapableBeanFactory.java:1362) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1194) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:565) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:201) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveBean(DefaultListableBeanFactory.java:1225) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.doResolveDependency(DefaultListableBeanFactory.java:1704) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory$DependencyObjectProvider.getIfUnique(DefaultListableBeanFactory.java:2611) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration$FlywayConfiguration.flyway(FlywayAutoConfiguration.java:154) ~[spring-boot-flyway-4.0.5.jar:4.0.5]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[na:na]
+	at org.springframework.beans.factory.support.SimpleInstantiationStrategy.lambda$instantiate$0(SimpleInstantiationStrategy.java:155) ~[spring-beans-7.0.6.jar:7.0.6]
+	... 108 common frames omitted
+Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [com.zaxxer.hikari.HikariDataSource]: Factory method 'dataSource' threw exception with message: Cannot load driver class: org.postgresql.Driver
+	at org.springframework.beans.factory.support.SimpleInstantiationStrategy.lambda$instantiate$0(SimpleInstantiationStrategy.java:183) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.SimpleInstantiationStrategy.instantiateWithFactoryMethod(SimpleInstantiationStrategy.java:72) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.SimpleInstantiationStrategy.instantiate(SimpleInstantiationStrategy.java:152) ~[spring-beans-7.0.6.jar:7.0.6]
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiate(ConstructorResolver.java:653) ~[spring-beans-7.0.6.jar:7.0.6]
+	... 124 common frames omitted
+Caused by: java.lang.IllegalStateException: Cannot load driver class: org.postgresql.Driver
+	at org.springframework.util.Assert.state(Assert.java:102) ~[spring-core-7.0.6.jar:7.0.6]
+	at org.springframework.boot.jdbc.autoconfigure.DataSourceProperties.findDriverClassName(DataSourceProperties.java:187) ~[spring-boot-jdbc-4.0.5.jar:4.0.5]
+	at org.springframework.boot.jdbc.autoconfigure.DataSourceProperties.determineDriverClassName(DataSourceProperties.java:177) ~[spring-boot-jdbc-4.0.5.jar:4.0.5]
+	at org.springframework.boot.jdbc.autoconfigure.PropertiesJdbcConnectionDetails.getDriverClassName(PropertiesJdbcConnectionDetails.java:51) ~[spring-boot-jdbc-4.0.5.jar:4.0.5]
+	at org.springframework.boot.jdbc.autoconfigure.DataSourceConfiguration.createDataSource(DataSourceConfiguration.java:63) ~[spring-boot-jdbc-4.0.5.jar:4.0.5]
+	at org.springframework.boot.jdbc.autoconfigure.DataSourceConfiguration$Hikari.dataSource(DataSourceConfiguration.java:128) ~[spring-boot-jdbc-4.0.5.jar:4.0.5]
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:104) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565) ~[na:na]
+	at org.springframework.beans.factory.support.SimpleInstantiationStrategy.lambda$instantiate$0(SimpleInstantiationStrategy.java:155) ~[spring-beans-7.0.6.jar:7.0.6]
+	... 127 common frames omitted
+
+2026-08-12T11:29:17.501+03:00  INFO 20444 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : Starting LogisticsCompanyApplication using Java 25.0.3 with PID 20444 (C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany\build\classes\java\main started by SYank in C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany)
+2026-08-12T11:29:17.506+03:00 DEBUG 20444 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : Running with Spring Boot v4.0.5, Spring v7.0.6
+2026-08-12T11:29:17.507+03:00  INFO 20444 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : No active profile set, falling back to 1 default profile: "default"
+2026-08-12T11:29:25.844+03:00  INFO 20444 --- [logistics-company] [restartedMain] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-08-12T11:29:25.845+03:00  INFO 20444 --- [logistics-company] [restartedMain] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.20]
+2026-08-12T11:29:27.021+03:00  INFO 20444 --- [logistics-company] [restartedMain] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:5432/logistics_db?ApplicationName=logistics-company (PostgreSQL 17.9)
+2026-08-12T11:29:27.180+03:00  INFO 20444 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbValidate     : Successfully validated 12 migrations (execution time 00:00.074s)
+2026-08-12T11:29:27.261+03:00  INFO 20444 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 13
+2026-08-12T11:29:27.262+03:00  WARN 20444 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbMigrate      : Schema "public" has a version (13) that is newer than the latest available migration (12) !
+2026-08-12T11:29:27.268+03:00  INFO 20444 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-08-12T11:29:27.450+03:00  INFO 20444 --- [logistics-company] [restartedMain] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-08-12T11:29:27.561+03:00  INFO 20444 --- [logistics-company] [restartedMain] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.2.7.Final
+2026-08-12T11:29:28.686+03:00  INFO 20444 --- [logistics-company] [restartedMain] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-08-12T11:29:28.744+03:00  INFO 20444 --- [logistics-company] [restartedMain] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@440adf9d
+2026-08-12T11:29:28.746+03:00  INFO 20444 --- [logistics-company] [restartedMain] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-08-12T11:29:28.918+03:00  INFO 20444 --- [logistics-company] [restartedMain] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://127.0.0.1:5432/logistics_db?ApplicationName=logistics-company]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 17.9
+	Default catalog/schema: logistics_db/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-08-12T11:29:31.971+03:00  INFO 20444 --- [logistics-company] [restartedMain] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-08-12T11:29:32.695+03:00 DEBUG 20444 --- [logistics-company] [restartedMain] b.n.c.user.JwtAuthenticationFilter       : Filter 'jwtAuthenticationFilter' configured for use
+2026-08-12T11:29:34.596+03:00  WARN 20444 --- [logistics-company] [restartedMain] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with an AuthenticationProvider bean. UserDetailsService beans will not be used by Spring Security for automatically configuring username/password login. Consider removing the AuthenticationProvider bean. Alternatively, consider using the UserDetailsService in a manually instantiated DaoAuthenticationProvider. If the current configuration is intentional, to turn off this warning, increase the logging level of 'org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer' to ERROR
+2026-08-12T11:29:34.821+03:00  WARN 20444 --- [logistics-company] [restartedMain] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-08-12T11:29:37.224+03:00  INFO 20444 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : Started LogisticsCompanyApplication in 20.573 seconds (process running for 22.326)
+2026-08-12T11:29:37.256+03:00  INFO 20444 --- [logistics-company] [restartedMain] b.nbu.cscb532.shared.config.DataSeeder   : Executing DataSeeder...
+2026-08-12T11:29:37.349+03:00 DEBUG 20444 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select count(*) from companies c1_0
+2026-08-12T11:29:37.600+03:00 DEBUG 20444 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:29:37.698+03:00 DEBUG 20444 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:29:37.716+03:00 DEBUG 20444 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:29:37.735+03:00  WARN 20444 --- [logistics-company] [restartedMain] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-08-12T11:29:37.736+03:00  WARN 20444 --- [logistics-company] [restartedMain] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-08-12T11:29:37.967+03:00  INFO 20444 --- [logistics-company] [RMI TCP Connection(1)-192.168.0.3] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-08-12T11:30:04.527+03:00  INFO 20444 --- [logistics-company] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-08-12T11:30:04.542+03:00  INFO 20444 --- [logistics-company] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2026-08-12T11:38:49.212+03:00  INFO 22068 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : Starting LogisticsCompanyApplication using Java 25.0.3 with PID 22068 (C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany\build\classes\java\main started by SYank in C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany)
+2026-08-12T11:38:49.224+03:00 DEBUG 22068 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : Running with Spring Boot v4.0.5, Spring v7.0.6
+2026-08-12T11:38:49.226+03:00  INFO 22068 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : The following 1 profile is active: "dev"
+2026-08-12T11:39:00.792+03:00  INFO 22068 --- [logistics-company] [restartedMain] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-08-12T11:39:00.793+03:00  INFO 22068 --- [logistics-company] [restartedMain] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.20]
+2026-08-12T11:39:02.120+03:00  INFO 22068 --- [logistics-company] [restartedMain] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:5432/logistics_db?ApplicationName=logistics-company (PostgreSQL 17.9)
+2026-08-12T11:39:02.304+03:00  INFO 22068 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbValidate     : Successfully validated 12 migrations (execution time 00:00.087s)
+2026-08-12T11:39:02.384+03:00  INFO 22068 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 13
+2026-08-12T11:39:02.385+03:00  WARN 22068 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbMigrate      : Schema "public" has a version (13) that is newer than the latest available migration (12) !
+2026-08-12T11:39:02.390+03:00  INFO 22068 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-08-12T11:39:02.593+03:00  INFO 22068 --- [logistics-company] [restartedMain] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-08-12T11:39:02.999+03:00  INFO 22068 --- [logistics-company] [restartedMain] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.2.7.Final
+2026-08-12T11:39:04.346+03:00  INFO 22068 --- [logistics-company] [restartedMain] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-08-12T11:39:04.417+03:00  INFO 22068 --- [logistics-company] [restartedMain] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@1bd357cc
+2026-08-12T11:39:04.422+03:00  INFO 22068 --- [logistics-company] [restartedMain] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-08-12T11:39:04.629+03:00  INFO 22068 --- [logistics-company] [restartedMain] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://127.0.0.1:5432/logistics_db?ApplicationName=logistics-company]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 17.9
+	Default catalog/schema: logistics_db/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-08-12T11:39:08.499+03:00  INFO 22068 --- [logistics-company] [restartedMain] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-08-12T11:39:09.329+03:00 DEBUG 22068 --- [logistics-company] [restartedMain] b.n.c.user.JwtAuthenticationFilter       : Filter 'jwtAuthenticationFilter' configured for use
+2026-08-12T11:39:12.516+03:00  WARN 22068 --- [logistics-company] [restartedMain] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with an AuthenticationProvider bean. UserDetailsService beans will not be used by Spring Security for automatically configuring username/password login. Consider removing the AuthenticationProvider bean. Alternatively, consider using the UserDetailsService in a manually instantiated DaoAuthenticationProvider. If the current configuration is intentional, to turn off this warning, increase the logging level of 'org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer' to ERROR
+2026-08-12T11:39:13.078+03:00  WARN 22068 --- [logistics-company] [restartedMain] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-08-12T11:39:15.888+03:00  INFO 22068 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : Started LogisticsCompanyApplication in 27.826 seconds (process running for 30.41)
+2026-08-12T11:39:15.918+03:00  INFO 22068 --- [logistics-company] [restartedMain] b.nbu.cscb532.shared.config.DataSeeder   : Executing development data seeder
+2026-08-12T11:39:16.024+03:00 DEBUG 22068 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select count(*) from companies c1_0
+2026-08-12T11:39:16.332+03:00 DEBUG 22068 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:39:16.457+03:00 DEBUG 22068 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:39:16.478+03:00 DEBUG 22068 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:39:16.496+03:00  WARN 22068 --- [logistics-company] [restartedMain] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-08-12T11:39:16.497+03:00  WARN 22068 --- [logistics-company] [restartedMain] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-08-12T11:39:16.890+03:00  INFO 22068 --- [logistics-company] [RMI TCP Connection(1)-192.168.0.3] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-08-12T11:39:53.547+03:00  INFO 22068 --- [logistics-company] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-08-12T11:39:53.559+03:00  INFO 22068 --- [logistics-company] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2026-08-12T11:43:56.515+03:00  INFO 19472 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : Starting LogisticsCompanyApplication using Java 25.0.3 with PID 19472 (C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany\build\classes\java\main started by SYank in C:\Users\SYank\IdeaProjects\03-CSCB869 Java Web Services\LogisticsCompany)
+2026-08-12T11:43:56.535+03:00 DEBUG 19472 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : Running with Spring Boot v4.0.5, Spring v7.0.6
+2026-08-12T11:43:56.537+03:00  INFO 19472 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : The following 1 profile is active: "dev"
+2026-08-12T11:44:06.142+03:00  INFO 19472 --- [logistics-company] [restartedMain] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-08-12T11:44:06.143+03:00  INFO 19472 --- [logistics-company] [restartedMain] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.20]
+2026-08-12T11:44:07.488+03:00  INFO 19472 --- [logistics-company] [restartedMain] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:5432/logistics_db?ApplicationName=logistics-company (PostgreSQL 17.9)
+2026-08-12T11:44:07.680+03:00  INFO 19472 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbValidate     : Successfully validated 12 migrations (execution time 00:00.097s)
+2026-08-12T11:44:07.778+03:00  INFO 19472 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 13
+2026-08-12T11:44:07.778+03:00  WARN 19472 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbMigrate      : Schema "public" has a version (13) that is newer than the latest available migration (12) !
+2026-08-12T11:44:07.785+03:00  INFO 19472 --- [logistics-company] [restartedMain] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-08-12T11:44:08.022+03:00  INFO 19472 --- [logistics-company] [restartedMain] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-08-12T11:44:08.174+03:00  INFO 19472 --- [logistics-company] [restartedMain] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.2.7.Final
+2026-08-12T11:44:09.513+03:00  INFO 19472 --- [logistics-company] [restartedMain] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-08-12T11:44:09.577+03:00  INFO 19472 --- [logistics-company] [restartedMain] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@319c2f02
+2026-08-12T11:44:09.580+03:00  INFO 19472 --- [logistics-company] [restartedMain] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-08-12T11:44:09.766+03:00  INFO 19472 --- [logistics-company] [restartedMain] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://127.0.0.1:5432/logistics_db?ApplicationName=logistics-company]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 17.9
+	Default catalog/schema: logistics_db/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-08-12T11:44:13.666+03:00  INFO 19472 --- [logistics-company] [restartedMain] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-08-12T11:44:14.524+03:00 DEBUG 19472 --- [logistics-company] [restartedMain] b.n.c.user.JwtAuthenticationFilter       : Filter 'jwtAuthenticationFilter' configured for use
+2026-08-12T11:44:17.229+03:00  WARN 19472 --- [logistics-company] [restartedMain] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with an AuthenticationProvider bean. UserDetailsService beans will not be used by Spring Security for automatically configuring username/password login. Consider removing the AuthenticationProvider bean. Alternatively, consider using the UserDetailsService in a manually instantiated DaoAuthenticationProvider. If the current configuration is intentional, to turn off this warning, increase the logging level of 'org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer' to ERROR
+2026-08-12T11:44:17.528+03:00  WARN 19472 --- [logistics-company] [restartedMain] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-08-12T11:44:21.243+03:00  INFO 19472 --- [logistics-company] [restartedMain] b.n.cscb532.LogisticsCompanyApplication  : Started LogisticsCompanyApplication in 26.637 seconds (process running for 30.985)
+2026-08-12T11:44:21.281+03:00  INFO 19472 --- [logistics-company] [restartedMain] b.nbu.cscb532.shared.config.DataSeeder   : Executing development data seeder
+2026-08-12T11:44:21.389+03:00 DEBUG 19472 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select count(*) from companies c1_0
+2026-08-12T11:44:21.662+03:00 DEBUG 19472 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:44:21.763+03:00 DEBUG 19472 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:44:21.784+03:00 DEBUG 19472 --- [logistics-company] [restartedMain] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:44:21.800+03:00  WARN 19472 --- [logistics-company] [restartedMain] o.s.core.events.SpringDocAppInitializer  : SpringDoc /v3/api-docs endpoint is enabled by default. To disable it in production, set the property 'springdoc.api-docs.enabled=false'
+2026-08-12T11:44:21.800+03:00  WARN 19472 --- [logistics-company] [restartedMain] o.s.core.events.SpringDocAppInitializer  : SpringDoc /swagger-ui.html endpoint is enabled by default. To disable it in production, set the property 'springdoc.swagger-ui.enabled=false'
+2026-08-12T11:44:22.394+03:00  INFO 19472 --- [logistics-company] [RMI TCP Connection(2)-192.168.0.3] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-08-12T11:48:57.857+03:00  INFO 19472 --- [logistics-company] [tomcat-handler-0] bg.nbu.cscb532.user.AuthController       : API POST request to authenticate user: admin
+2026-08-12T11:48:58.022+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-0] b.n.c.user.CustomUserDetailsServiceImpl  : Loading user by username: admin
+2026-08-12T11:48:58.023+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-0] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:48:58.192+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-0] b.n.c.user.CustomUserDetailsServiceImpl  : Loading user by username: admin
+2026-08-12T11:48:58.193+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-0] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:48:58.358+03:00  INFO 19472 --- [logistics-company] [tomcat-handler-0] bg.nbu.cscb532.user.AuthController       : Successfully authenticated user: admin. Token generated.
+2026-08-12T11:48:58.535+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-1] b.n.c.user.CustomUserDetailsServiceImpl  : Loading user by username: admin
+2026-08-12T11:48:58.535+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-2] b.n.c.user.CustomUserDetailsServiceImpl  : Loading user by username: admin
+2026-08-12T11:48:58.622+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-2] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:48:58.622+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-1] org.hibernate.SQL                        : select u1_0.id,case when u1_2.id is not null then 3 when u1_4.id is not null then 4 when u1_1.id is not null then 1 end,u1_0.application_role,u1_0.created_at,u1_0.email,u1_0.email_verified,u1_0.first_name,u1_0.is_active,u1_0.last_name,u1_0.password,u1_0.updated_at,u1_0.username,u1_0.version,u1_1.phone_number,u1_3.employee_number,u1_3.hire_date,u1_3.salary,u1_4.office_id from users u1_0 left join clients u1_1 on u1_0.id=u1_1.id left join couriers u1_2 on u1_0.id=u1_2.id left join employees u1_3 on u1_0.id=u1_3.id left join office_clerks u1_4 on u1_0.id=u1_4.id where u1_0.username=?
+2026-08-12T11:48:58.674+03:00  INFO 19472 --- [logistics-company] [tomcat-handler-2] b.n.cscb532.employee.EmployeeController  : API GET request for all employees. Page: 0, Size: 100
+2026-08-12T11:48:58.674+03:00  INFO 19472 --- [logistics-company] [tomcat-handler-1] b.n.cscb532.shipment.ShipmentController  : API GET request for all shipments. Page: 0, Size: 50
+2026-08-12T11:48:58.675+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-2] b.n.c.employee.EmployeeServiceImpl       : Fetching all employees with pagination
+2026-08-12T11:48:58.698+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-2] org.hibernate.SQL                        : select oc1_0.id,oc1_2.application_role,oc1_2.created_at,oc1_2.email,oc1_2.email_verified,oc1_2.first_name,oc1_2.is_active,oc1_2.last_name,oc1_2.password,oc1_2.updated_at,oc1_2.username,oc1_2.version,oc1_1.employee_number,oc1_1.hire_date,oc1_1.salary,oc1_0.office_id from office_clerks oc1_0 join employees oc1_1 on oc1_0.id=oc1_1.id join users oc1_2 on oc1_0.id=oc1_2.id offset ? rows fetch first ? rows only
+2026-08-12T11:48:58.698+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-1] org.hibernate.SQL                        : select s1_0.id,s1_0.created_at,s1_0.current_courier_id,s1_0.current_office_id,s1_0.delivered_by_id,s1_0.delivery_apartment,s1_0.delivery_building,s1_0.delivery_city_id,s1_0.delivery_district,s1_0.delivery_entrance,s1_0.delivery_floor,s1_0.delivery_latitude,s1_0.delivery_longitude,s1_0.delivery_street,s1_0.delivery_office_id,s1_0.is_paid,s1_0.paid_by,s1_0.total_price,s1_0.origin_apartment,s1_0.origin_building,s1_0.origin_city_id,s1_0.origin_district,s1_0.origin_entrance,s1_0.origin_floor,s1_0.origin_latitude,s1_0.origin_longitude,s1_0.origin_street,s1_0.origin_office_id,s1_0.height,s1_0.length,s1_0.shipment_type,s1_0.weight,s1_0.width,s1_0.receiver_id,s1_0.receiver_email,s1_0.receiver_name,s1_0.receiver_phone,s1_0.registered_by_id,s1_0.sender_id,s1_0.status,s1_0.tracking_number,s1_0.updated_at,s1_0.version from shipments s1_0 offset ? rows fetch first ? rows only
+2026-08-12T11:48:58.713+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-2] org.hibernate.SQL                        : select c1_0.id,c1_2.application_role,c1_2.created_at,c1_2.email,c1_2.email_verified,c1_2.first_name,c1_2.is_active,c1_2.last_name,c1_2.password,c1_2.updated_at,c1_2.username,c1_2.version,c1_1.employee_number,c1_1.hire_date,c1_1.salary from couriers c1_0 join employees c1_1 on c1_0.id=c1_1.id join users c1_2 on c1_0.id=c1_2.id offset ? rows fetch first ? rows only
+2026-08-12T11:48:58.731+03:00  WARN 19472 --- [logistics-company] [tomcat-handler-2] ration$PageModule$WarningLoggingModifier : Serializing PageImpl instances as-is is not supported, meaning that there is no guarantee about the stability of the resulting JSON structure!
+	For a stable JSON structure, please use Spring Data's PagedModel (globally via @EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO))
+	or Spring HATEOAS and Spring Data's PagedResourcesAssembler as documented in https://docs.spring.io/spring-data/commons/reference/repositories/core-extensions.html#core.web.pageables.
+
+2026-08-12T11:48:58.752+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-1] org.hibernate.SQL                        : select o1_0.id,o1_0.apartment,o1_0.building,o1_0.city_id,o1_0.district,o1_0.entrance,o1_0.floor,o1_0.latitude,o1_0.longitude,o1_0.street,o1_0.company_id,o1_0.created_at,o1_0.updated_at,o1_0.version from offices o1_0 where o1_0.id=?
+2026-08-12T11:48:58.769+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-1] org.hibernate.SQL                        : select c1_0.id,c1_0.created_at,c1_0.name,c1_0.postcode,c1_0.updated_at,c1_0.version from cities c1_0 where c1_0.id=?
+2026-08-12T11:48:58.779+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-1] org.hibernate.SQL                        : select c1_0.id,c1_1.application_role,c1_1.created_at,c1_1.email,c1_1.email_verified,c1_1.first_name,c1_1.is_active,c1_1.last_name,c1_1.password,c1_1.updated_at,c1_1.username,c1_1.version,c1_0.phone_number from clients c1_0 join users c1_1 on c1_0.id=c1_1.id where c1_0.id=?
+2026-08-12T11:48:58.789+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-1] org.hibernate.SQL                        : select a1_0.shipment_id,a1_0.id,a1_0.applied_cost,a1_0.created_at,a1_0.service_catalog_id,a1_0.updated_at,a1_0.version from shipment_addons a1_0 where a1_0.shipment_id=?
+2026-08-12T11:48:58.802+03:00 DEBUG 19472 --- [logistics-company] [tomcat-handler-1] org.hibernate.SQL                        : select sc1_0.id,sc1_0.created_at,sc1_0.name,sc1_0.pricing_type,sc1_0.pricing_value,sc1_0.updated_at,sc1_0.version from services_catalog sc1_0 where sc1_0.id=?

@@ -4,6 +4,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -14,85 +15,171 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Service for handling JSON Web Tokens (JWTs).
- * This includes generating new tokens, validating existing ones, and extracting claims.
+ * Service for generating, parsing, and validating JSON Web Tokens.
+ * The signing key and token lifetime are supplied through application
+ * configuration rather than stored in source code.
  */
 @Service
 public class JwtService {
 
-    // TODO: store in in Vault or AWS Secrets Manager and load via @Value("${application.security.jwt.secret-key}
-    private static final String SECRET_KEY = "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970";
-    private static final long EXPIRATION_TIME = 1000 * 60 * 60 * 24;
+    private final SecretKey signingKey;
+    private final long expirationMilliseconds;
 
     /**
-     * Generates a new JWT for the given user details.
+     * Creates the JWT service using environment-specific security configuration.
+     *
+     * @param secretKey             the Base64-encoded HMAC signing key
+     * @param expirationMilliseconds the token lifetime in milliseconds
+     */
+    public JwtService(
+            @Value("${app.security.jwt.secret-key}") String secretKey,
+            @Value("${app.security.jwt.expiration-milliseconds}")
+            long expirationMilliseconds
+    ) {
+        this.signingKey = createSigningKey(secretKey);
+        this.expirationMilliseconds = expirationMilliseconds;
+    }
+
+    /**
+     * Generates a JWT for the supplied authenticated user.
+     *
+     * @param userDetails the authenticated user represented by Spring Security
+     * @return a signed JWT containing the username and configured expiration
      */
     public String generateToken(UserDetails userDetails) {
         return generateToken(new HashMap<>(), userDetails);
     }
 
     /**
-     * Generates a new JWT with extra claims.
+     * Generates a JWT with additional caller-provided claims.
+     * For {@link CustomUserDetails}, the token also contains the database user ID
+     * and the assigned Spring Security role.
+     *
+     * @param extraClaims additional claims to include in the token
+     * @param userDetails the authenticated user represented by Spring Security
+     * @return a signed JWT containing the supplied and application-specific claims
      */
-    public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
-        if (userDetails instanceof CustomUserDetails customUser) {
-            extraClaims.put("userId", customUser.getId());
-            extraClaims.put("role", customUser.getAuthorities().stream()
-                    .map(auth -> auth.getAuthority() != null ? auth.getAuthority() : "")
-                    .findFirst()
-                    .orElse(""));
+    public String generateToken(
+            Map<String, Object> extraClaims,
+            UserDetails userDetails
+    ) {
+        Map<String, Object> claims = new HashMap<>(extraClaims);
+
+        if (userDetails instanceof CustomUserDetails customUserDetails) {
+            claims.put("userId", customUserDetails.getId());
+            claims.put(
+                    "role",
+                    customUserDetails.getAuthorities()
+                            .stream()
+                            .map(authority -> authority.getAuthority() != null
+                                    ? authority.getAuthority()
+                                    : "")
+                            .findFirst()
+                            .orElse("")
+            );
         }
 
+        long issuedAtMilliseconds = System.currentTimeMillis();
+
         return Jwts.builder()
-                .claims(extraClaims)
+                .claims(claims)
                 .subject(userDetails.getUsername())
-                .issuedAt(new Date(System.currentTimeMillis()))
-                .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
-                .signWith(getSigningKey())
+                .issuedAt(new Date(issuedAtMilliseconds))
+                .expiration(new Date(
+                        issuedAtMilliseconds + expirationMilliseconds
+                ))
+                .signWith(signingKey)
                 .compact();
     }
 
     /**
-     * Checks if a token is valid for the given user details.
+     * Validates that the token belongs to the supplied user and has not expired.
+     * Signature verification occurs when the token claims are parsed.
+     *
+     * @param token       the signed JWT
+     * @param userDetails the user loaded from the current application data
+     * @return {@code true} when the username matches and the token has not expired
      */
-    public boolean isTokenValid(String token, UserDetails userDetails) {
-        final String username = extractUsername(token);
-        return (username.equals(userDetails.getUsername())) && !isTokenExpired(token);
+    public boolean isTokenValid(
+            String token,
+            UserDetails userDetails
+    ) {
+        String username = extractUsername(token);
+
+        return username.equals(userDetails.getUsername())
+                && !isTokenExpired(token);
     }
 
     /**
-     * Extracts the username (subject) from the JWT.
+     * Extracts the username stored as the JWT subject.
+     *
+     * @param token the signed JWT
+     * @return the username stored in the subject claim
      */
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
     }
 
     /**
-     * Generic method to extract a single claim from the JWT.
+     * Extracts a claim from the signed JWT using the supplied resolver.
+     *
+     * @param token          the signed JWT
+     * @param claimsResolver function that selects the required claim
+     * @param <T>            the claim value type
+     * @return the resolved claim value
      */
-    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
-        final Claims claims = extractAllClaims(token);
+    public <T> T extractClaim(
+            String token,
+            Function<Claims, T> claimsResolver
+    ) {
+        Claims claims = extractAllClaims(token);
+
         return claimsResolver.apply(claims);
     }
 
+    /**
+     * Determines whether the token expiration precedes the current system time.
+     *
+     * @param token the signed JWT
+     * @return {@code true} when the token has expired
+     */
     private boolean isTokenExpired(String token) {
         return extractExpiration(token).before(new Date());
     }
 
+    /**
+     * Extracts the expiration timestamp from the signed JWT.
+     *
+     * @param token the signed JWT
+     * @return the token expiration timestamp
+     */
     private Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
     }
 
+    /**
+     * Verifies the token signature and returns its payload claims.
+     *
+     * @param token the signed JWT
+     * @return the verified token claims
+     */
     private Claims extractAllClaims(String token) {
         return Jwts.parser()
-                .verifyWith(getSigningKey())
+                .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
     }
 
-    private SecretKey getSigningKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
-        return Keys.hmacShaKeyFor(keyBytes);
+    /**
+     * Decodes the configured Base64 value and creates the HMAC signing key.
+     *
+     * @param secretKey the Base64-encoded signing key
+     * @return the HMAC signing key used for token creation and verification
+     */
+    private static SecretKey createSigningKey(String secretKey) {
+        byte[] decodedKey = Decoders.BASE64.decode(secretKey);
+
+        return Keys.hmacShaKeyFor(decodedKey);
     }
 }
