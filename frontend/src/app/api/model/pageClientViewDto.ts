@@ -20,9 +20,9 @@ export interface PageClientViewDto {
     number?: number;
     first?: boolean;
     last?: boolean;
+    numberOfElements?: number;
     sort?: SortObject;
     pageable?: PageableObject;
-    numberOfElements?: number;
     empty?: boolean;
 }
 

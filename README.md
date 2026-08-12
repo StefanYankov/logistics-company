@@ -169,10 +169,14 @@ A comprehensive guide for end-to-end API testing using Postman is available. Thi
 
 ## Test Credentials
 
-The `DataSeeder.java` class automatically creates the following staff accounts on startup with the password `password123`:
+When the `dev` Spring profile is active, `DataSeeder.java` creates the following local demonstration accounts with the password `password123`:
+
 *   **Admin:** `admin`
 *   **Clerk:** `clerk`
 *   **Courier:** `courier`
+*   **Client:** `client`
+
+The development client also includes a saved address with the alias `Home` for local UI testing. These accounts and credentials are not created outside the `dev` profile.
 
 ---
 
