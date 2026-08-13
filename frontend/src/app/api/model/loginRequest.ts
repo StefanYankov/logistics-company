@@ -1,5 +1,5 @@
 /**
- * OpenAPI definition
+ * Logistics Company API
  *
  * 
  *
@@ -9,8 +9,17 @@
  */
 
 
-export interface LoginRequestDto { 
+/**
+ * Credentials used to authenticate a registered user.
+ */
+export interface LoginRequest { 
+    /**
+     * Account username.
+     */
     username: string;
+    /**
+     * Account password.
+     */
     password: string;
 }
 

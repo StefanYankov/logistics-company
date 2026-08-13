@@ -7,7 +7,7 @@ import type {Mock} from 'vitest';
 import {
   CityAPIService,
   ClientAPIService,
-  ClientQuickRegistrationDto,
+  ClientQuickRegistrationRequest,
   ClientViewDto,
   OfficeAPIService,
   PageCityViewDto,
@@ -193,7 +193,7 @@ describe('ClerkRegistration', () => {
         lastName: 'Doe',
         phoneNumber: '0888111222'
       };
-      const expectedRequest: ClientQuickRegistrationDto = {
+      const expectedRequest: ClientQuickRegistrationRequest = {
         firstName: 'Jane',
         lastName: 'Doe',
         phoneNumber: '0888111222',

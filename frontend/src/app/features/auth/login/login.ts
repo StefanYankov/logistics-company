@@ -1,67 +1,96 @@
-import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { AuthService } from '../../../shared/auth.service';
+import {CommonModule} from '@angular/common';
+import {HttpErrorResponse} from '@angular/common/http';
+import {Component, inject, signal} from '@angular/core';
+import {FormBuilder, ReactiveFormsModule, Validators} from '@angular/forms';
+import {Router, RouterLink} from '@angular/router';
+import {finalize} from 'rxjs/operators';
+
+import {LoginRequest, ProblemDetail} from '../../../api';
+import {AuthService} from '../../../shared/auth.service';
 
 /**
- * Component handling user authentication.
+ * Handles user authentication and post-login navigation.
  */
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './login.html',
   styleUrl: './login.css'
 })
 export class Login {
-  private fb = inject(FormBuilder);
-  private authService = inject(AuthService);
-  private router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly formBuilder = inject(FormBuilder);
 
-  loginForm = this.fb.group({
+  readonly errorMessage = signal<string | null>(null);
+  readonly isLoading = signal(false);
+
+  readonly loginForm = this.formBuilder.nonNullable.group({
     username: ['', Validators.required],
     password: ['', Validators.required]
   });
-
-  errorMessage: string | null = null;
-  isLoading = false;
-
   /**
-   * Handles the form submission event.
+   * Validates and submits login credentials.
    */
   onSubmit(): void {
-    if (this.loginForm.valid) {
-      this.isLoading = true;
-      this.errorMessage = null;
-
-      const credentials = {
-        username: this.loginForm.value.username!,
-        password: this.loginForm.value.password!
-      };
-
-      this.authService.login(credentials).subscribe({
-        next: () => {
-          this.isLoading = false;
-          // The authService automatically stores the token.
-          // Route the user to the authenticated area.
-          const token = this.authService.getDecodedToken();
-
-          if (token && token.role === 'ROLE_CLIENT') {
-             this.router.navigate(['/app/send-package']);
-          } else {
-             this.router.navigate(['/app/shipments']); // Default for clerks/admins/couriers
-          }
-        },
-        error: (err) => {
-          this.isLoading = false;
-          if (err.status === 401) {
-            this.errorMessage = 'Invalid username or password.';
-          } else {
-            this.errorMessage = 'An error occurred during login.';
-          }
-        }
-      });
+    if (this.isLoading()) {
+      return;
     }
+
+    if (this.loginForm.invalid) {
+      this.loginForm.markAllAsTouched();
+      return;
+    }
+
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    const credentials: LoginRequest = this.loginForm.getRawValue();
+
+    this.authService.login(credentials).pipe(
+      finalize(() => this.isLoading.set(false))
+    ).subscribe({
+      next: () => {
+        const role = this.authService.getDecodedToken()?.role;
+        const destination = role === 'ROLE_CLIENT'
+          ? ['/app/send-package']
+          : ['/app/shipments'];
+
+        void this.router.navigate(destination);
+      },
+      error: (error: HttpErrorResponse) => {
+        const problem = this.readProblemDetail(error);
+
+        if (error.status === 401) {
+          this.errorMessage.set(
+            problem?.detail || 'Invalid username or password.'
+          );
+          return;
+        }
+
+        if (error.status === 0 || error.status >= 500) {
+          this.errorMessage.set(
+            'The login service is currently unavailable. Please try again.'
+          );
+          return;
+        }
+
+        this.errorMessage.set(
+          problem?.detail || 'Login failed. Please try again.'
+        );
+      }
+    });
+  }
+
+  private readProblemDetail(error: HttpErrorResponse): ProblemDetail | null {
+    if (
+      typeof error.error === 'object'
+      && error.error !== null
+    ) {
+      return error.error as ProblemDetail;
+    }
+
+    return null;
   }
 }

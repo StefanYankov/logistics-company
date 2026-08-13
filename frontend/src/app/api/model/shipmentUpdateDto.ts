@@ -1,5 +1,5 @@
 /**
- * OpenAPI definition
+ * Logistics Company API
  *
  *
  *
@@ -21,7 +21,7 @@ export interface ShipmentUpdateDto {
     receiverName?: string;
     receiverPhone?: string;
     receiverEmail?: string;
-    selectedServiceIds?: Set<number>;
+    selectedServiceIds?: Array<number>;
     deliveryOfficeId?: number;
     deliveryAddress?: AddressDetailsDto;
 }

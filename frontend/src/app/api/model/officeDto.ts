@@ -1,5 +1,5 @@
 /**
- * OpenAPI definition
+ * Logistics Company API
  *
  *
  *
@@ -14,6 +14,6 @@ import {AddressDetailsDto} from './addressDetailsDto';
 export interface OfficeDto {
     companyId: number;
     address: AddressDetailsDto;
-    operatingHours: Set<OperatingHourDto>;
+    operatingHours: Array<OperatingHourDto>;
 }
 

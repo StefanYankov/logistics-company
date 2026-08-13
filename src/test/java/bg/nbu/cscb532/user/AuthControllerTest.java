@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -35,14 +36,29 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(controllers = {AuthController.class, GlobalExceptionHandler.class})
+/**
+ * Web-slice tests for {@link AuthController}.
+ *
+ * <p>Covers successful authentication, credential failures, request validation,
+ * password-reset delegation, and mapped business errors.</p>
+ */
+@WebMvcTest(
+        controllers = {
+                AuthController.class,
+                GlobalExceptionHandler.class
+        }
+)
 @ActiveProfiles("test")
+@DisplayName("Authentication Controller Tests")
 class AuthControllerTest {
 
     private static final String BASE_URL = "/api/auth";
+    private static final String USERNAME = "testuser";
+    private static final String PASSWORD = "password123";
+    private static final String EMAIL = "client@example.com";
+    private static final String JWT = "fake.jwt.token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -63,158 +79,596 @@ class AuthControllerTest {
     private ClientService clientService;
 
     @Nested
-    @DisplayName("POST /login")
+    @DisplayName("POST /api/auth/login")
     class LoginTests {
 
         @Test
-        @DisplayName("Happy Path: Should return 200 OK with JWT when credentials are valid")
-        void shouldReturn200_WhenCredentialsAreValid() throws Exception {
-
+        @DisplayName("Should return 200 OK with a JWT when credentials are valid")
+        void shouldReturnJwtWhenCredentialsAreValid() throws Exception {
             // Arrange
-            LoginRequestDto requestDto = new LoginRequestDto("testuser", "password");
-            UserDetails userDetails = new User("testuser", "password", Collections.emptyList());
-            String fakeToken = "fake.jwt.token";
+            LoginRequestDto request =
+                    new LoginRequestDto(USERNAME, PASSWORD);
 
-            given(userDetailsService.loadUserByUsername("testuser")).willReturn(userDetails);
-            given(jwtService.generateToken(userDetails)).willReturn(fakeToken);
+            UserDetails userDetails = new User(
+                    USERNAME,
+                    PASSWORD,
+                    Collections.emptyList()
+            );
+
+            given(userDetailsService.loadUserByUsername(USERNAME))
+                    .willReturn(userDetails);
+
+            given(jwtService.generateToken(userDetails))
+                    .willReturn(JWT);
 
             // Act and Assert
-            mockMvc.perform(post(BASE_URL + "/login")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(requestDto)))
+            mockMvc.perform(
+                            post(BASE_URL + "/login")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.token").value(fakeToken));
+                    .andExpect(
+                            content().contentTypeCompatibleWith(
+                                    MediaType.APPLICATION_JSON
+                            )
+                    )
+                    .andExpect(
+                            jsonPath("$.token").value(JWT)
+                    );
 
-            verify(authenticationManager).authenticate(any(UsernamePasswordAuthenticationToken.class));
-            verify(userDetailsService).loadUserByUsername("testuser");
-            verify(jwtService).generateToken(userDetails);
+            verify(authenticationManager)
+                    .authenticate(
+                            any(
+                                    UsernamePasswordAuthenticationToken.class
+                            )
+                    );
+
+            verify(userDetailsService)
+                    .loadUserByUsername(USERNAME);
+
+            verify(jwtService)
+                    .generateToken(userDetails);
+
+            verifyNoInteractions(clientService);
         }
 
-        @Test
-        @DisplayName("Validation Error: Should return 400 Bad Request when username is blank")
-        void shouldReturn400_WhenUsernameIsBlank() throws Exception {
-
+        @ParameterizedTest(
+                name = "Should reject username value: [{0}]"
+        )
+        @NullAndEmptySource
+        @ValueSource(strings = {" ", "   "})
+        @DisplayName("Should return 400 Bad Request when username is blank")
+        void shouldReturn400WhenUsernameIsBlank(
+                String invalidUsername
+        ) throws Exception {
             // Arrange
-            LoginRequestDto requestDto = new LoginRequestDto(" ", "password");
+            LoginRequestDto request =
+                    new LoginRequestDto(
+                            invalidUsername,
+                            PASSWORD
+                    );
 
             // Act and Assert
-            mockMvc.perform(post(BASE_URL + "/login")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(requestDto)))
+            mockMvc.perform(
+                            post(BASE_URL + "/login")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.title").value("Validation Error"));
+                    .andExpect(
+                            jsonPath("$.type")
+                                    .value(
+                                            "urn:logistics:validation-error"
+                                    )
+                    )
+                    .andExpect(
+                            jsonPath("$.title")
+                                    .value("Validation Error")
+                    )
+                    .andExpect(
+                            jsonPath("$.errors.username").exists()
+                    );
 
-            verifyNoInteractions(authenticationManager, userDetailsService, jwtService);
+            verifyNoInteractions(
+                    authenticationManager,
+                    userDetailsService,
+                    jwtService,
+                    clientService
+            );
+        }
+
+        @ParameterizedTest(
+                name = "Should reject password value: [{0}]"
+        )
+        @NullAndEmptySource
+        @ValueSource(strings = {" ", "   "})
+        @DisplayName("Should return 400 Bad Request when password is blank")
+        void shouldReturn400WhenPasswordIsBlank(
+                String invalidPassword
+        ) throws Exception {
+            // Arrange
+            LoginRequestDto request =
+                    new LoginRequestDto(
+                            USERNAME,
+                            invalidPassword
+                    );
+
+            // Act and Assert
+            mockMvc.perform(
+                            post(BASE_URL + "/login")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
+                    .andExpect(status().isBadRequest())
+                    .andExpect(
+                            jsonPath("$.type")
+                                    .value(
+                                            "urn:logistics:validation-error"
+                                    )
+                    )
+                    .andExpect(
+                            jsonPath("$.title")
+                                    .value("Validation Error")
+                    )
+                    .andExpect(
+                            jsonPath("$.errors.password").exists()
+                    );
+
+            verifyNoInteractions(
+                    authenticationManager,
+                    userDetailsService,
+                    jwtService,
+                    clientService
+            );
         }
 
         @Test
-        @DisplayName("Authentication Failure: Should return 401 Unauthorized when credentials are bad")
-        void shouldReturn401_WhenCredentialsAreBad() throws Exception {
-
+        @DisplayName("Should return 401 Unauthorized when credentials are invalid")
+        void shouldReturn401WhenCredentialsAreInvalid()
+                throws Exception {
             // Arrange
-            LoginRequestDto requestDto = new LoginRequestDto("testuser", "wrong-password");
-            given(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
-                    .willThrow(new BadCredentialsException("Invalid credentials"));
+            LoginRequestDto request =
+                    new LoginRequestDto(
+                            USERNAME,
+                            "wrong-password"
+                    );
+
+            given(
+                    authenticationManager.authenticate(
+                            any(
+                                    UsernamePasswordAuthenticationToken.class
+                            )
+                    )
+            ).willThrow(
+                    new BadCredentialsException(
+                            "Invalid credentials"
+                    )
+            );
 
             // Act and Assert
-            mockMvc.perform(post(BASE_URL + "/login")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(requestDto)))
+            mockMvc.perform(
+                            post(BASE_URL + "/login")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.detail").value("Invalid credentials"));
+                    .andExpect(
+                            jsonPath("$.detail")
+                                    .value("Invalid credentials")
+                    );
 
-            verify(authenticationManager).authenticate(any(UsernamePasswordAuthenticationToken.class));
-            verifyNoInteractions(userDetailsService, jwtService);
+            verify(authenticationManager)
+                    .authenticate(
+                            any(
+                                    UsernamePasswordAuthenticationToken.class
+                            )
+                    );
+
+            verifyNoInteractions(
+                    userDetailsService,
+                    jwtService,
+                    clientService
+            );
+        }
+
+        @Test
+        @DisplayName("Should return 400 Bad Request when the request body is malformed")
+        void shouldReturn400WhenRequestBodyIsMalformed()
+                throws Exception {
+            // Arrange
+            String malformedJson =
+                    """
+                    {
+                      "username": "testuser",
+                      "password":
+                    }
+                    """;
+
+            // Act and Assert
+            mockMvc.perform(
+                            post(BASE_URL + "/login")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(malformedJson)
+                    )
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(
+                    authenticationManager,
+                    userDetailsService,
+                    jwtService,
+                    clientService
+            );
         }
     }
 
     @Nested
-    @DisplayName("POST /forgot-password")
+    @DisplayName("POST /api/auth/forgot-password")
     class ForgotPasswordTests {
 
         @Test
-        @DisplayName("Happy Path: Should return 200 OK when processing a valid forgot password request")
+        @DisplayName("Should return 200 OK for a valid password-reset request")
         void shouldReturn200ForValidRequest() throws Exception {
             // Arrange
-            ForgotPasswordRequestDto request = new ForgotPasswordRequestDto("client@example.com");
+            ForgotPasswordRequestDto request =
+                    new ForgotPasswordRequestDto(EMAIL);
 
             // Act and Assert
-            mockMvc.perform(post(BASE_URL + "/forgot-password")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(request)))
-                    .andExpect(status().isOk());
+            mockMvc.perform(
+                            post(BASE_URL + "/forgot-password")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(""));
 
-            verify(clientService).requestPasswordReset(any(ForgotPasswordRequestDto.class));
+            verify(clientService)
+                    .requestPasswordReset(
+                            any(ForgotPasswordRequestDto.class)
+                    );
+
+            verifyNoInteractions(
+                    authenticationManager,
+                    userDetailsService,
+                    jwtService
+            );
         }
 
-        @ParameterizedTest
-        @ValueSource(strings = {"", "   ", "not-an-email"})
-        @DisplayName("Validation Error: Should return 400 Bad Request for invalid email format")
-        void shouldReturn400ForInvalidEmail(String invalidEmail) throws Exception {
+        @ParameterizedTest(
+                name = "Should reject email value: [{0}]"
+        )
+        @NullAndEmptySource
+        @ValueSource(
+                strings = {
+                        " ",
+                        "   ",
+                        "not-an-email",
+                        "missing-domain@",
+                        "@missing-local-part.com"
+                }
+        )
+        @DisplayName("Should return 400 Bad Request for an invalid email")
+        void shouldReturn400ForInvalidEmail(
+                String invalidEmail
+        ) throws Exception {
             // Arrange
-            ForgotPasswordRequestDto request = new ForgotPasswordRequestDto(invalidEmail);
+            ForgotPasswordRequestDto request =
+                    new ForgotPasswordRequestDto(
+                            invalidEmail
+                    );
 
             // Act and Assert
-            mockMvc.perform(post(BASE_URL + "/forgot-password")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(request)))
+            mockMvc.perform(
+                            post(BASE_URL + "/forgot-password")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.errors.email").exists());
+                    .andExpect(
+                            jsonPath("$.errors.email").exists()
+                    );
 
-            verifyNoInteractions(clientService);
+            verifyNoInteractions(
+                    clientService,
+                    authenticationManager,
+                    userDetailsService,
+                    jwtService
+            );
+        }
+
+        @Test
+        @DisplayName("Should return 200 OK without exposing whether the client exists")
+        void shouldNotExposeWhetherClientExists()
+                throws Exception {
+            // Arrange
+            ForgotPasswordRequestDto request =
+                    new ForgotPasswordRequestDto(
+                            "unknown@example.com"
+                    );
+
+            // Act and Assert
+            mockMvc.perform(
+                            post(BASE_URL + "/forgot-password")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(""));
+
+            verify(clientService)
+                    .requestPasswordReset(
+                            any(ForgotPasswordRequestDto.class)
+                    );
         }
     }
 
     @Nested
-    @DisplayName("POST /reset-password")
+    @DisplayName("POST /api/auth/reset-password")
     class ResetPasswordTests {
 
         @Test
-        @DisplayName("Happy Path: Should return 200 OK when password reset is successful")
+        @DisplayName("Should return 200 OK when password reset succeeds")
         void shouldReturn200ForValidReset() throws Exception {
             // Arrange
-            ResetPasswordRequestDto request = new ResetPasswordRequestDto(UUID.randomUUID().toString(), "newStrongPassword!");
+            ResetPasswordRequestDto request =
+                    new ResetPasswordRequestDto(
+                            UUID.randomUUID().toString(),
+                            "newStrongPassword!"
+                    );
 
             // Act and Assert
-            mockMvc.perform(post(BASE_URL + "/reset-password")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(request)))
-                    .andExpect(status().isOk());
+            mockMvc.perform(
+                            post(BASE_URL + "/reset-password")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(""));
 
-            verify(clientService).resetPassword(any(ResetPasswordRequestDto.class));
+            verify(clientService)
+                    .resetPassword(
+                            any(ResetPasswordRequestDto.class)
+                    );
+
+            verifyNoInteractions(
+                    authenticationManager,
+                    userDetailsService,
+                    jwtService
+            );
+        }
+
+        @ParameterizedTest(
+                name = "Should reject token value: [{0}]"
+        )
+        @NullAndEmptySource
+        @ValueSource(strings = {" ", "   "})
+        @DisplayName("Should return 400 Bad Request when reset token is blank")
+        void shouldReturn400WhenTokenIsBlank(
+                String invalidToken
+        ) throws Exception {
+            // Arrange
+            ResetPasswordRequestDto request =
+                    new ResetPasswordRequestDto(
+                            invalidToken,
+                            "newStrongPassword!"
+                    );
+
+            // Act and Assert
+            mockMvc.perform(
+                            post(BASE_URL + "/reset-password")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
+                    .andExpect(status().isBadRequest())
+                    .andExpect(
+                            jsonPath("$.errors.token").exists()
+                    );
+
+            verifyNoInteractions(
+                    clientService,
+                    authenticationManager,
+                    userDetailsService,
+                    jwtService
+            );
+        }
+
+        @ParameterizedTest(
+                name = "Should reject new password value: [{0}]"
+        )
+        @NullAndEmptySource
+        @ValueSource(
+                strings = {
+                        " ",
+                        "   ",
+                        "short"
+                }
+        )
+        @DisplayName("Should return 400 Bad Request when the new password is invalid")
+        void shouldReturn400WhenNewPasswordIsInvalid(
+                String invalidPassword
+        ) throws Exception {
+            // Arrange
+            ResetPasswordRequestDto request =
+                    new ResetPasswordRequestDto(
+                            UUID.randomUUID().toString(),
+                            invalidPassword
+                    );
+
+            // Act and Assert
+            mockMvc.perform(
+                            post(BASE_URL + "/reset-password")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
+                    .andExpect(status().isBadRequest())
+                    .andExpect(
+                            jsonPath("$.errors.newPassword").exists()
+                    );
+
+            verifyNoInteractions(
+                    clientService,
+                    authenticationManager,
+                    userDetailsService,
+                    jwtService
+            );
         }
 
         @Test
-        @DisplayName("Validation Error: Should return 400 Bad Request for missing token")
-        void shouldReturn400ForMissingToken() throws Exception {
+        @DisplayName("Should return 400 Bad Request when the reset token is invalid")
+        void shouldReturn400WhenTokenIsInvalid()
+                throws Exception {
             // Arrange
-            ResetPasswordRequestDto request = new ResetPasswordRequestDto("", "newStrongPassword!");
+            ResetPasswordRequestDto request =
+                    new ResetPasswordRequestDto(
+                            "invalid-token",
+                            "newStrongPassword!"
+                    );
+
+            willThrow(
+                    new BusinessException(
+                            ErrorCode.INVALID_TOKEN
+                    )
+            )
+                    .given(clientService)
+                    .resetPassword(
+                            any(ResetPasswordRequestDto.class)
+                    );
 
             // Act and Assert
-            mockMvc.perform(post(BASE_URL + "/reset-password")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(request)))
+            mockMvc.perform(
+                            post(BASE_URL + "/reset-password")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.errors.token").exists());
+                    .andExpect(
+                            jsonPath("$.errorCode")
+                                    .value(
+                                            ErrorCode.INVALID_TOKEN
+                                                    .getCode()
+                                    )
+                    );
 
-            verifyNoInteractions(clientService);
+            verify(clientService)
+                    .resetPassword(
+                            any(ResetPasswordRequestDto.class)
+                    );
         }
 
         @Test
-        @DisplayName("Security Error: Should return 400 Bad Request (INVALID_TOKEN) if service rejects the token")
-        void shouldReturn400IfTokenInvalid() throws Exception {
+        @DisplayName("Should return 400 Bad Request when the reset token has expired")
+        void shouldReturn400WhenTokenHasExpired()
+                throws Exception {
             // Arrange
-            ResetPasswordRequestDto request = new ResetPasswordRequestDto("invalid-token", "newStrongPassword!");
+            ResetPasswordRequestDto request =
+                    new ResetPasswordRequestDto(
+                            "expired-token",
+                            "newStrongPassword!"
+                    );
 
-            willThrow(new BusinessException(ErrorCode.INVALID_TOKEN))
-                    .given(clientService).resetPassword(any(ResetPasswordRequestDto.class));
+            willThrow(
+                    new BusinessException(
+                            ErrorCode.EXPIRED_TOKEN
+                    )
+            )
+                    .given(clientService)
+                    .resetPassword(
+                            any(ResetPasswordRequestDto.class)
+                    );
 
             // Act and Assert
-            mockMvc.perform(post(BASE_URL + "/reset-password")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(request)))
+            mockMvc.perform(
+                            post(BASE_URL + "/reset-password")
+                                    .contentType(
+                                            MediaType.APPLICATION_JSON
+                                    )
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    request
+                                            )
+                                    )
+                    )
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_TOKEN.getCode()));
+                    .andExpect(
+                            jsonPath("$.errorCode")
+                                    .value(
+                                            ErrorCode.EXPIRED_TOKEN
+                                                    .getCode()
+                                    )
+                    );
+
+            verify(clientService)
+                    .resetPassword(
+                            any(ResetPasswordRequestDto.class)
+                    );
         }
     }
 }

@@ -9,6 +9,7 @@ import bg.nbu.cscb532.user.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,7 @@ public class ClientController {
     @ApiResponse(responseCode = "201", description = "Client registered successfully")
     @ApiResponse(responseCode = "400", description = "Validation failed (e.g., missing fields or invalid email/phone format)")
     @ApiResponse(responseCode = "409", description = "Conflict - Username or email is already taken")
+    @SecurityRequirements
     @PostMapping(value = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ClientViewDto> registerClient(@Valid @RequestBody ClientRegistrationDto dto) {
         log.info("API POST request to register a new client with username: {}", dto.username());
@@ -127,6 +129,7 @@ public class ClientController {
     )
     @ApiResponse(responseCode = "200", description = "Email successfully verified and account activated")
     @ApiResponse(responseCode = "400", description = "Validation failed - Token is missing, invalid, or expired")
+    @SecurityRequirements
     @GetMapping("/verify")
     public ResponseEntity<Void> verifyEmail(@RequestParam String token) {
         log.info("API GET request to verify email with token");

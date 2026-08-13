@@ -1,5 +1,5 @@
 /**
- * OpenAPI definition
+ * Logistics Company API
  *
  *
  *
@@ -16,6 +16,6 @@ export interface OfficeViewDto {
     cityName?: string;
     cityPostcode?: string;
     fullAddress?: string;
-    operatingHours?: Set<OperatingHourViewDto>;
+    operatingHours?: Array<OperatingHourViewDto>;
 }
 

@@ -1,5 +1,5 @@
 /**
- * OpenAPI definition
+ * Logistics Company API
  *
  *
  *
@@ -13,8 +13,8 @@ import {SortObject} from './sortObject';
 
 
 export interface PageOfficeViewDto {
-    totalPages?: number;
     totalElements?: number;
+    totalPages?: number;
     size?: number;
     content?: Array<OfficeViewDto>;
     number?: number;
