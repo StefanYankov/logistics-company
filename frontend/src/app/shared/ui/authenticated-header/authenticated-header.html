@@ -15,7 +15,10 @@
       <a routerLink="/app/my-tasks" class="nav-link">My Tasks</a>
     }
     @if (isAdmin()) {
-      <!-- TODO: Add Admin-specific links here -->
+      <a routerLink="/app/admin/user-management" class="nav-link">Users</a>
+      <a routerLink="/app/admin/company" class="nav-link">Company</a>
+      <a routerLink="/app/admin/offices" class="nav-link">Offices</a>
+      <a routerLink="/app/admin/reports" class="nav-link">Reports</a>
     }
     <button (click)="logout()" class="btn-logout">Logout</button>
   </nav>

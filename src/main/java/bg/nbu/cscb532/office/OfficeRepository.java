@@ -10,9 +10,6 @@ import java.util.List;
 @Repository
 public interface OfficeRepository extends JpaRepository<Office, Long> {
 
-    // TODO: (SaaS Architecture): If transitioning to a Multi-Tenant platform (e.g., Econt and DHL sharing this DB),
-    //  add `Long companyId` to every single query in this repository to prevent cross-tenant data leaks.
-
     /**
      * Finds all offices located in a specific city.
      */
@@ -45,7 +42,7 @@ public interface OfficeRepository extends JpaRepository<Office, Long> {
                 )
             ) ASC
             """, nativeQuery = true)
-    List<Office> findNearestOfficesWithinRadius(@Param("lat") double lat, 
-                                                @Param("lon") double lon, 
+    List<Office> findNearestOfficesWithinRadius(@Param("lat") double lat,
+                                                @Param("lon") double lon,
                                                 @Param("radiusKm") double radiusKm);
 }

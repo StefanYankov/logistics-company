@@ -1,19 +1,32 @@
-import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
-import { authGuard } from './auth.guard';
-import { AuthService } from './auth.service';
+import {TestBed} from '@angular/core/testing';
+import {ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree} from '@angular/router';
+import type {Mock} from 'vitest';
+
+import {authGuard} from './auth.guard';
+import {AuthService} from './auth.service';
+
+interface AuthServiceMock {
+  isLoggedIn: Mock<() => boolean>;
+}
+
+interface RouterMock {
+  createUrlTree: Mock<(commands: string[]) => UrlTree>;
+}
 
 describe('authGuard', () => {
-  let mockAuthService: any;
-  let mockRouter: any;
+  let mockAuthService: AuthServiceMock;
+  let mockRouter: RouterMock;
+  let loginUrlTree: UrlTree;
+
+  const route = {} as ActivatedRouteSnapshot;
+  const state = { url: '/app' } as RouterStateSnapshot;
 
   beforeEach(() => {
-    // 1. Create spies for dependencies using vi.fn() instead of jasmine.createSpy()
-    mockAuthService = {
-      isLoggedIn: vi.fn()
-    };
+    // Arrange
+    loginUrlTree = {} as UrlTree;
+    mockAuthService = { isLoggedIn: vi.fn() };
     mockRouter = {
-      createUrlTree: vi.fn()
+      createUrlTree: vi.fn().mockReturnValue(loginUrlTree)
     };
 
     TestBed.configureTestingModule({
@@ -24,27 +37,35 @@ describe('authGuard', () => {
     });
   });
 
-  it('should allow navigation if user is logged in', () => {
-    // Mock the service to simulate a logged-in user
+  it('should allow an authenticated user', () => {
+    // Arrange
     mockAuthService.isLoggedIn.mockReturnValue(true);
 
-    // Call the guard with dummy Route and State objects
-    const result = TestBed.runInInjectionContext(() => authGuard({} as any, {} as any));
+    // Act
+    const result = runGuard();
 
+    // Assert
     expect(result).toBe(true);
+    expect(mockAuthService.isLoggedIn).toHaveBeenCalledOnce();
+    expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
   });
 
-  it('should redirect to /login if user is not logged in', () => {
-    // Mock the service to simulate a logged-out user
+  it('should redirect an unauthenticated user to /login', () => {
+    // Arrange
     mockAuthService.isLoggedIn.mockReturnValue(false);
 
-    // Create a fake UrlTree to return from the router mock
-    const fakeUrlTree: any = {};
-    mockRouter.createUrlTree.mockReturnValue(fakeUrlTree);
+    // Act
+    const result = runGuard();
 
-    const result = TestBed.runInInjectionContext(() => authGuard({} as any, {} as any));
-
-    expect(result).toBe(fakeUrlTree);
+    // Assert
+    expect(result).toBe(loginUrlTree);
+    expect(mockAuthService.isLoggedIn).toHaveBeenCalledOnce();
     expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/login']);
   });
+
+  function runGuard(): boolean | UrlTree {
+    return TestBed.runInInjectionContext(
+      () => authGuard(route, state)
+    ) as boolean | UrlTree;
+  }
 });

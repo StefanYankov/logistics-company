@@ -8,7 +8,8 @@ import {
   CityAPIService,
   CityViewDto,
   ClientAPIService,
-  ClientUpdateDto,
+  ClientUpdateRequest,
+  ClientViewDto,
   OfficeAPIService,
   OfficeViewDto,
   PricingAPIService,
@@ -294,8 +295,8 @@ export class ClientRegistration implements OnInit {
       this.isSubmitting.set(true);
       this.errorMessage.set(null);
 
-      const profileUpdate$: Observable<any> = this.senderProfileForm.dirty
-        ? this.clientApi.updateMyProfile(this.senderProfileForm.value as ClientUpdateDto)
+      const profileUpdate$: Observable<ClientViewDto | null> = this.senderProfileForm.dirty
+        ? this.clientApi.updateMyProfile(this.senderProfileForm.value as ClientUpdateRequest)
         : of(null);
 
       profileUpdate$.pipe(
@@ -309,7 +310,7 @@ export class ClientRegistration implements OnInit {
             receiverName: v.receiverName!,
             receiverPhone: v.receiverPhone!,
             receiverEmail: v.receiverEmail || undefined,
-            selectedServiceIds: this.selectedServiceIds().size > 0 ? Array.from(this.selectedServiceIds()) as unknown as Set<number> : undefined
+            selectedServiceIds: this.selectedServiceIds().size > 0 ? Array.from(this.selectedServiceIds()) : undefined
           };
 
           // Origin

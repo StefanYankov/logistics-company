@@ -1,9 +1,9 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Register } from './register';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
-import { BASE_PATH } from '../../../api';
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {Register} from './register';
+import {provideHttpClient} from '@angular/common/http';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {provideRouter} from '@angular/router';
+import {BASE_PATH} from '../../../api';
 
 describe('Register', () => {
   let component: Register;
@@ -20,7 +20,7 @@ describe('Register', () => {
         { provide: BASE_PATH, useValue: '' }
       ]
     })
-    .compileComponents();
+      .compileComponents();
 
     fixture = TestBed.createComponent(Register);
     component = fixture.componentInstance;
@@ -67,7 +67,6 @@ describe('Register', () => {
     const req = httpMock.expectOne('/api/clients/register');
     expect(req.request.method).toBe('POST');
 
-    // Return a standard JS object. The generator's default config handles JSON properly in recent versions.
     req.flush({ id: 'some-uuid' });
 
     expect(component.isSuccess).toBe(true);

@@ -1,5 +1,5 @@
 /**
- * OpenAPI definition
+ * Logistics Company API
  *
  *
  *
@@ -35,7 +35,7 @@ export class ServiceCatalogAPIService extends BaseService {
 
     /**
      * Get all available services
-     * Retrieves a list of all active shipment addons and their pricing rules.
+     * Retrieves all active shipment add-ons and their pricing rules. Authentication is not required.
      * @endpoint get /api/services
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.

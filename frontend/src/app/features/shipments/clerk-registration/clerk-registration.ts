@@ -8,7 +8,7 @@ import {
   CityAPIService,
   CityViewDto,
   ClientAPIService,
-  ClientQuickRegistrationDto,
+  ClientQuickRegistrationRequest,
   ClientViewDto,
   OfficeAPIService,
   OfficeViewDto,
@@ -214,7 +214,7 @@ export class ClerkRegistration implements OnInit {
       this.quickRegisterError.set(null);
 
       const formVal = this.quickRegisterForm.value;
-      const payload: ClientQuickRegistrationDto = {
+      const payload: ClientQuickRegistrationRequest = {
         firstName: formVal.firstName!,
         lastName: formVal.lastName!,
         phoneNumber: formVal.phoneNumber!,
@@ -343,10 +343,9 @@ export class ClerkRegistration implements OnInit {
         receiverName: v.receiverName!,
         receiverPhone: v.receiverPhone!,
         receiverEmail: v.receiverEmail || undefined,
-        // TypeScript sees this as Set<number> from the generated DTO,
-        // but we cast it as `any` because `JSON.stringify` cannot serialize Sets natively,
-        // and Jackson in Java expects a regular JSON array to deserialize into a Set.
-        selectedServiceIds: this.selectedServiceIds().length > 0 ? (this.selectedServiceIds() as any) : undefined
+        selectedServiceIds: this.selectedServiceIds().length > 0
+          ? this.selectedServiceIds()
+          : undefined
       };
 
       payload.originOfficeId = this.originOfficeId;

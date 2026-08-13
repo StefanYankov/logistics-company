@@ -21,7 +21,6 @@ import java.util.Objects;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-// TODO: (Security) Add @PreAuthorize("hasRole('ADMIN')") to mutating methods once JWT is implemented
 public class CityServiceImpl implements CityService {
 
     private final CityRepository cityRepository;
@@ -44,12 +43,12 @@ public class CityServiceImpl implements CityService {
             throw new BusinessException(ErrorCode.CITY_DUPLICATE);
         }
 
-        var city = City.builder()
+        City city = City.builder()
                 .name(normalizedName)
                 .postcode(normalizedPostcode)
                 .build();
 
-        var savedCity = cityRepository.save(city);
+        City savedCity = cityRepository.save(city);
 
         log.info("Successfully created city [{}] with postcode [{}] and ID: {}", savedCity.getName(), savedCity.getPostcode(), savedCity.getId());
 
@@ -67,10 +66,10 @@ public class CityServiceImpl implements CityService {
         Objects.requireNonNull(id, Constants.DeveloperErrors.ENTITY_ID_NULL);
         Objects.requireNonNull(dto, Constants.DeveloperErrors.DTO_NULL);
 
-        var city = findCityOrThrow(id);
+        City city = findCityOrThrow(id);
 
-        var newNormalizedName = dto.name().trim();
-        var newNormalizedPostcode = dto.postcode().trim();
+        String newNormalizedName = dto.name().trim();
+        String newNormalizedPostcode = dto.postcode().trim();
 
         boolean isPostcodeChanged = !city.getPostcode().equals(newNormalizedPostcode);
 
@@ -89,7 +88,7 @@ public class CityServiceImpl implements CityService {
         city.setName(newNormalizedName);
         city.setPostcode(newNormalizedPostcode);
 
-        var updatedCity = cityRepository.save(city);
+        City updatedCity = cityRepository.save(city);
         log.info("Successfully updated City ID: {}", id);
 
         return mapToViewDto(updatedCity);
@@ -105,8 +104,8 @@ public class CityServiceImpl implements CityService {
 
         Objects.requireNonNull(id, Constants.DeveloperErrors.ENTITY_ID_NULL);
 
-        var company = findCityOrThrow(id);
-        cityRepository.delete(company);
+        City city = findCityOrThrow(id);
+        cityRepository.delete(city);
 
         log.info("Successfully deleted city with ID: {}", id);
     }
@@ -153,7 +152,7 @@ public class CityServiceImpl implements CityService {
     public Page<CityViewDto> getAll(Pageable pageable) {
         log.debug("Fetching paginated list of cities");
         Objects.requireNonNull(pageable, Constants.DeveloperErrors.PAGEABLE_NULL);
-        var cities = cityRepository.findAll(pageable);
+        Page<City> cities = cityRepository.findAll(pageable);
         return cities.map(city -> mapToViewDto(city));
     }
 

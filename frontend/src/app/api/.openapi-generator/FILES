@@ -21,9 +21,9 @@ model/addressDetailsDto.ts
 model/adminPasswordResetDto.ts
 model/cityDto.ts
 model/cityViewDto.ts
-model/clientQuickRegistrationDto.ts
-model/clientRegistrationDto.ts
-model/clientUpdateDto.ts
+model/clientQuickRegistrationRequest.ts
+model/clientRegistrationRequest.ts
+model/clientUpdateRequest.ts
 model/clientViewDto.ts
 model/companyDto.ts
 model/companyUpdateDto.ts
@@ -32,8 +32,8 @@ model/employeeCreationDto.ts
 model/employeeUpdateDto.ts
 model/employeeViewDto.ts
 model/forgotPasswordRequestDto.ts
-model/loginRequestDto.ts
-model/loginResponseDto.ts
+model/loginRequest.ts
+model/loginResponse.ts
 model/models.ts
 model/officeDto.ts
 model/officeViewDto.ts
@@ -50,7 +50,7 @@ model/pageableObject.ts
 model/pricingConfigViewDto.ts
 model/problemDetail.ts
 model/publicShipmentViewDto.ts
-model/resetPasswordRequestDto.ts
+model/resetPasswordRequest.ts
 model/revenueReportDto.ts
 model/serviceCatalogViewDto.ts
 model/shipmentCreationDto.ts

@@ -8,6 +8,7 @@ import bg.nbu.cscb532.user.dto.LoginResponseDto;
 import bg.nbu.cscb532.user.dto.ResetPasswordRequestDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,18 +26,22 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * REST controller for handling public authentication endpoints.
  */
-@Slf4j
+@SecurityRequirements
 @RestController
 @RequestMapping("/api/auth")
 @ApiStandardResponses
 @RequiredArgsConstructor
-@Tag(name = "Authentication API", description = "Endpoints for user login and token generation.")
+@Slf4j
+@Tag(
+        name = "Authentication API",
+        description = "Public endpoints for login and client password recovery."
+)
 public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
     private final JwtService jwtService;
-    private final ClientService clientService; // Injected to handle self-service password resets
+    private final ClientService clientService;
 
     @Operation(
             summary = "Authenticate user",

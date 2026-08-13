@@ -67,13 +67,10 @@ public class ClientServiceImpl implements ClientService {
 
         String hashedPassword = passwordEncoder.encode(dto.password());
 
-        // Claim Account Logic
-        // TODO: (Tech Debt) Account claiming currently relies solely on matching a phone number.
-        // This is vulnerable to identity spoofing (IDOR). To safely allow a user to claim historical
-        // "walk-in" or "guest receiver" shipments, we MUST implement an SMS OTP (One-Time Password)
-        // verification flow to cryptographically prove phone number ownership before merging accounts.
+        // Walk-in account claiming intentionally relies on the unique phone number recorded by staff.
+        // This university-project workflow does not verify phone ownership independently.
         Optional<Client> existingClientOpt = clientRepository.findByPhoneNumber(normalizedPhone);
-        
+
         Client targetClient;
 
         if (existingClientOpt.isPresent()) {
@@ -139,13 +136,13 @@ public class ClientServiceImpl implements ClientService {
         log.debug("Attempting quick registration for walk-in client: {} {}", dto.firstName(), dto.lastName());
 
         Objects.requireNonNull(dto, Constants.DeveloperErrors.DTO_NULL);
-        
+
         String normalizedPhone = dto.phoneNumber().trim();
         String normalizedEmail = dto.email() != null && !dto.email().isBlank() ? dto.email().trim().toLowerCase() : null;
 
         if (clientRepository.findByPhoneNumber(normalizedPhone).isPresent()) {
-             log.warn("Quick registration failed. Phone number [{}] is already registered.", normalizedPhone);
-             throw new BusinessException(ErrorCode.PHONE_DUPLICATE);
+            log.warn("Quick registration failed. Phone number [{}] is already registered.", normalizedPhone);
+            throw new BusinessException(ErrorCode.PHONE_DUPLICATE);
         }
 
         if (normalizedEmail != null && userRepository.findByEmail(normalizedEmail).isPresent()) {
@@ -312,7 +309,7 @@ public class ClientServiceImpl implements ClientService {
     public void requestPasswordReset(ForgotPasswordRequestDto request) {
         Objects.requireNonNull(request, Constants.DeveloperErrors.DTO_NULL);
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        
+
         log.debug("Attempting to initiate password reset for email: {}", normalizedEmail);
 
         User user = userRepository.findByEmail(normalizedEmail).orElse(null);
@@ -321,7 +318,7 @@ public class ClientServiceImpl implements ClientService {
         // We also explicitly restrict self-service resets to CLIENT roles only.
         if (user == null || user.getApplicationRole() != ApplicationRole.CLIENT) {
             log.warn("Password reset ignored: Email [{}] not found or user is not a Client.", normalizedEmail);
-            return; 
+            return;
         }
 
         verificationTokenRepository.findFirstByUser_IdAndTokenTypeOrderByCreatedAtDesc(
@@ -354,7 +351,7 @@ public class ClientServiceImpl implements ClientService {
         log.debug("Attempting to execute password reset via token.");
 
         Objects.requireNonNull(request, Constants.DeveloperErrors.DTO_NULL);
-        
+
         if (request.getToken() == null || request.getToken().isBlank()) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED);
         }
@@ -414,7 +411,6 @@ public class ClientServiceImpl implements ClientService {
 
         log.info("Successfully activated client with ID: {}", id);
     }
-    // TODO: refactor in a separate class
     private ClientViewDto mapToViewDto(Client client) {
         if (client == null) {
             return null;

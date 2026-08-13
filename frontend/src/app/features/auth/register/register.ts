@@ -4,7 +4,7 @@ import {FormBuilder, ReactiveFormsModule, Validators} from '@angular/forms';
 import {Router, RouterModule} from '@angular/router';
 import {catchError, tap} from 'rxjs/operators';
 import {of} from 'rxjs';
-import {ClientAPIService, ClientRegistrationDto} from '../../../api';
+import {ClientAPIService, ClientRegistrationRequest} from '../../../api';
 
 @Component({
   selector: 'app-register',
@@ -35,7 +35,7 @@ export class Register {
       this.isLoading = true;
       this.errorMessage = null;
 
-      const request: ClientRegistrationDto = this.registerForm.value as ClientRegistrationDto;
+      const request: ClientRegistrationRequest = this.registerForm.value as ClientRegistrationRequest;
 
       this.clientApi.registerClient(request).pipe(
         tap(() => {

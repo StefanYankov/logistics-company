@@ -16,13 +16,13 @@ describe('ClientRegistration', () => {
   let component: ClientRegistration;
   let fixture: ComponentFixture<ClientRegistration>;
 
-  let mockClientApi: any;
-  let mockOfficeApi: any;
-  let mockCityApi: any;
-  let mockShipmentApi: any;
-  let mockServiceCatalogApi: any;
-  let mockPricingApi: any;
-  let mockAuthService: any;
+  let mockClientApi: { getMyProfile: ReturnType<typeof vi.fn>; updateMyProfile: ReturnType<typeof vi.fn>; };
+  let mockOfficeApi: { getAllOffices: ReturnType<typeof vi.fn>; };
+  let mockCityApi: { getAllCities: ReturnType<typeof vi.fn>; };
+  let mockShipmentApi: { registerShipment: ReturnType<typeof vi.fn>; };
+  let mockServiceCatalogApi: { getAllServices: ReturnType<typeof vi.fn>; };
+  let mockPricingApi: { getActivePricingConfig: ReturnType<typeof vi.fn>; };
+  let mockAuthService: { getDecodedToken: ReturnType<typeof vi.fn>; };
 
   beforeEach(async () => {
     mockClientApi = { getMyProfile: vi.fn(), updateMyProfile: vi.fn() };

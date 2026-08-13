@@ -7,6 +7,7 @@ import bg.nbu.cscb532.user.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -201,6 +202,7 @@ public class ShipmentController {
     @ApiResponse(responseCode = "200", description = "Shipment found")
     @ApiResponse(responseCode = "400", description = "Validation failed (e.g., tracking number is blank)")
     @ApiResponse(responseCode = "404", description = "Shipment not found")
+    @SecurityRequirements
     @GetMapping("/track/{trackingNumber}")
     public ResponseEntity<PublicShipmentViewDto> getShipmentByTrackingNumber(
             @Parameter(description = "The alphanumeric tracking number of the shipment") @PathVariable String trackingNumber) {

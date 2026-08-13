@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: logistics-company-dev-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-logistics_db}
+      POSTGRES_USER: ${DB_USER:-syankov}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-nbuDBp4ss}
+    ports:
+      - "5432:5432"
+    volumes:
+      - logistics-company-dev-db-data:/var/lib/postgresql/data
+
+volumes:
+  logistics-company-dev-db-data:

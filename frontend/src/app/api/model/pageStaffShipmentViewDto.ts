@@ -1,5 +1,5 @@
 /**
- * OpenAPI definition
+ * Logistics Company API
  *
  *
  *
@@ -13,8 +13,8 @@ import {StaffShipmentViewDto} from './staffShipmentViewDto';
 
 
 export interface PageStaffShipmentViewDto {
-    totalPages?: number;
     totalElements?: number;
+    totalPages?: number;
     size?: number;
     content?: Array<StaffShipmentViewDto>;
     number?: number;

@@ -1,9 +1,8 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
-import { Router } from '@angular/router';
-import { LoginRequestDto } from '../api';
-import { LoginResponseDto } from '../api';
+import {inject, Injectable} from '@angular/core';
+import {HttpClient} from '@angular/common/http';
+import {Observable, tap} from 'rxjs';
+import {Router} from '@angular/router';
+import {LoginRequest, LoginResponse} from '../api';
 
 export interface DecodedToken {
   sub: string; // The username
@@ -28,8 +27,8 @@ export class AuthService {
    * @param credentials The user's username and password.
    * @returns An Observable of the login response.
    */
-  login(credentials: LoginRequestDto): Observable<LoginResponseDto> {
-    return this.http.post<LoginResponseDto>('/api/auth/login', credentials).pipe(
+  login(credentials: LoginRequest): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>('/api/auth/login', credentials).pipe(
       tap(response => {
         if (response.token) {
           this.storeToken(response.token);
@@ -73,7 +72,7 @@ export class AuthService {
       const base64 = payloadBase64.replace(/-/g, '+').replace(/_/g, '/');
       // Decode the string using browser's built-in atob function
       const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
-          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
       }).join(''));
 
       return JSON.parse(jsonPayload);
@@ -97,12 +96,12 @@ export class AuthService {
    * @returns True if the user has the role, false otherwise.
    */
   hasRole(expectedRole: string): boolean {
-      const token = this.getDecodedToken();
-      if (!token || !token.role) {
-          return false;
-      }
-      // Spring Security maps singular roles directly or comma-separated if multiple
-      return token.role.includes(expectedRole);
+    const token = this.getDecodedToken();
+    if (!token || !token.role) {
+      return false;
+    }
+    // Spring Security maps singular roles directly or comma-separated if multiple
+    return token.role.includes(expectedRole);
   }
 
   /**
